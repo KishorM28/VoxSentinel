@@ -1,5 +1,4 @@
 
-import json
 import statistics
 import tempfile
 import time
@@ -32,36 +31,48 @@ def create_call(index: int) -> CallSubmission:
 
 def main():
     engine = AuditEngine()
-
     latencies = []
+
+    retrieved_count = 0
+    total_time = 0.0
+    sqlite_stats = {}
 
     with tempfile.TemporaryDirectory() as temp_dir:
         db_path = str(Path(temp_dir) / "benchmark.db")
         store = AuditStore(db_path)
 
-        start_time = time.perf_counter()
+        try:
+            start_time = time.perf_counter()
 
-        for index in range(TOTAL_CALLS):
-            call = create_call(index)
-            payload = call.model_dump(mode="json")
+            for index in range(TOTAL_CALLS):
+                call = create_call(index)
+                payload = call.model_dump(mode="json")
 
-            request_start = time.perf_counter()
+                request_start = time.perf_counter()
 
-            result = engine.evaluate(call)
-            store.save_or_get(result, payload)
+                result = engine.evaluate(call)
+                store.save_or_get(result, payload)
 
-            request_end = time.perf_counter()
+                request_end = time.perf_counter()
 
-            latencies.append(
-                (request_end - request_start) * 1000
+                latencies.append(
+                    (request_end - request_start) * 1000
+                )
+
+            total_time = time.perf_counter() - start_time
+
+            retrieved_count = sum(
+                store.get(f"benchmark-call-{index:06d}") is not None
+                for index in range(TOTAL_CALLS)
             )
 
-        total_time = time.perf_counter() - start_time
+            # Collect aggregate SQLite profiling statistics
+            sqlite_stats = store.get_profile_stats()
 
-        retrieved_count = sum(
-            store.get(f"benchmark-call-{index:06d}") is not None
-            for index in range(TOTAL_CALLS)
-        )
+        finally:
+            # Close persistent SQLite connections before
+            # TemporaryDirectory attempts to delete the database.
+            store.close_all()
 
     throughput = TOTAL_CALLS / total_time
 
@@ -86,6 +97,22 @@ def main():
     print(f"Median latency    : {statistics.median(latencies):.3f} ms")
     print(f"P95 latency       : {sorted_latencies[p95_index]:.3f} ms")
     print(f"P99 latency       : {sorted_latencies[p99_index]:.3f} ms")
+
+    print("\n---------- SQLITE PROFILING ----------")
+
+    if sqlite_stats and sqlite_stats.get("calls", 0) > 0:
+        print(f"Profiled calls    : {sqlite_stats['calls']}")
+
+        for metric, value in sqlite_stats.items():
+            if metric != "calls":
+                print(
+                    f"{metric.replace('_', ' ').title():<20}: "
+                    f"{value:.4f} ms"
+                )
+    else:
+        print("SQLite profiling is disabled.")
+        print("Set VOXSENTINEL_PROFILE=1 before running the benchmark.")
+
     print("===========================================\n")
 
 

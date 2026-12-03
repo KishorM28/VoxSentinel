@@ -2,6 +2,8 @@
 import os
 import hmac
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Depends, Header
 
 from .engine import AuditEngine
@@ -9,14 +11,22 @@ from .models import CallSubmission, AuditResult
 from .store import AuditStore, DuplicateCallConflict
 
 
+engine = AuditEngine()
+store = AuditStore()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    store.close_all()
+
+
 app = FastAPI(
     title="VoxSentinel",
     description="Auditable safety and policy checks for AI voice-agent transcripts.",
     version="0.2.0",
+    lifespan=lifespan,
 )
-
-engine = AuditEngine()
-store = AuditStore()
 
 
 def require_api_key(
@@ -24,14 +34,12 @@ def require_api_key(
 ):
     expected_key = os.getenv("VOXSENTINEL_API_KEY")
 
-    # Fail closed if the server has not been configured.
     if not expected_key:
         raise HTTPException(
             status_code=503,
             detail="Authentication is not configured",
         )
 
-    # Reject missing or invalid client credentials.
     if not api_key or not hmac.compare_digest(api_key, expected_key):
         raise HTTPException(
             status_code=401,
@@ -65,7 +73,6 @@ def create_audit(call: CallSubmission):
             status_code=409,
             detail=str(exc),
         ) from exc
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get(
@@ -77,6 +84,9 @@ def get_audit(call_id: str):
     result = store.get(call_id)
 
     if result is None:
-        raise HTTPException(status_code=404, detail="Audit not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Audit not found",
+        )
 
     return result

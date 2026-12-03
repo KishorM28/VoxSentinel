@@ -3,63 +3,74 @@
 **Tagline:** Listen. Verify. Protect.  
 **Challenge:** Yubi Engineering Campus Challenge, Problem 4
 
-**Candidate Name:** [Full name]  
-**Institution & Roll Identifier:** [College | Roll number]  
-**GitHub Repository Link:** [URL]  
+**Candidate Name:** Kishor M
+**Institution & Roll Identifier:** MIT Campus,Anna University|2023503514
+**GitHub Repository Link:** https://github.com/KishorM28/VoxSentinel
 **Target Commit Hash:** [SHA]
 
 ## 1. Problem Definition
-Build a validation framework to continuously audit autonomous voice-agent conversations at the stated scale of 100,000 daily calls, identifying policy violations and safety breaches with traceable evidence.
+
+Build a validation framework to audit autonomous voice-agent conversations at a target scale of 100,000 daily calls, identifying policy violations and safety breaches with traceable evidence and reliable processing invariants.
 
 ## 2. Solution Approach with Use Case
-A transcript is submitted with a unique call ID and ordered speaker turns. The API validates the payload, evaluates agent turns against versioned policies, calculates a risk score, and persists findings. An identical replay returns the original audit; a conflicting replay using the same call ID is rejected.
+
+VoxSentinel accepts transcripts with unique call IDs and ordered speaker turns. It validates input, evaluates agent turns against versioned deterministic policies, calculates risk scores, redacts PII from finding evidence, and persists audit results.
+
+Identical submissions are idempotent; conflicting submissions using an existing call ID are rejected. API-key authentication protects audit endpoints.
 
 ## 3. User Interface
-The prototype exposes interactive API documentation at `/docs`. [Describe dashboard only if implemented.]
+
+The prototype exposes interactive API documentation through FastAPI Swagger UI at `/docs`. No separate dashboard is currently implemented.
 
 ## 4. System Architecture & Technical Approach
-FastAPI and Pydantic provide typed ingestion and schema validation. A deterministic rule engine performs explicit policy checks. A semantic-evaluator interface allows contextual model-based checks to be added without making an LLM the final authority for critical controls. SQLite stores audit results; a canonical SHA-256 payload hash supports idempotency and conflict detection.
+
+FastAPI and Pydantic provide API ingestion and schema validation. A deterministic policy engine detects unsupported guarantees, credential requests, and sensitive personal-information requests using versioned configurations (v1 and v2).
+
+The semantic-evaluator interface supports future contextual evaluation without making an LLM the final authority for critical controls. SHA-256 canonical payload hashing supports replay detection. SQLite persists audit results using WAL mode, a 10-second busy timeout, and thread-local connection reuse. FastAPI lifespan management closes tracked connections during shutdown.
 
 ## 5. Invariants, Concurrency & Edge Conditions
-- Invalid input is rejected before processing.
-- Customer speech is not treated as an agent policy violation by the deterministic rules.
-- Identical replays are idempotent.
-- Conflicting content for an existing call ID is rejected.
+
+- Invalid payloads are rejected through schema validation.
+- Customer speech is excluded from deterministic policy-violation checks.
+- Identical call replays return the original stored result.
+- Conflicting payloads for an existing call ID return HTTP 409.
+- Missing or invalid API keys are rejected; unconfigured authentication fails closed.
 - Findings retain rule ID, severity, evidence, and turn index.
-- [Add test evidence and any additional invariants actually implemented.]
+- PII is redacted from finding evidence before returning and persisting results.
+- Concurrent identical submissions remain idempotent.
+- Concurrent conflicting submissions result in one accepted payload and one conflict.
+- Automated test suite: **58 passed, 0 failed**.
 
-## 6. Empirical Benchmarks & Performance Metrics
-### Empirical Benchmarks
+### Empirical Performance Benchmarks
 
-All benchmarks were conducted locally on a Windows 11 laptop using Python 3.11.8, SQLite, FastAPI TestClient, and 5 worker threads unless otherwise specified.
+All benchmarks were conducted locally on a Windows development machine using Python 3.11, SQLite and synthetic call transcripts.
 
-**Sequential engine and database benchmark**
+**Sequential benchmark (1,000 calls):**
+- Throughput: 1,130.14 calls/second
+- Average latency: 0.866 ms
+- Median latency: 0.788 ms
+- P95 latency: 1.116 ms
+- P99 latency: 1.718 ms
+- Stored records: 1,000/1,000
 
-- 1,000 calls per run; three runs.
-- Average throughput: 124.48 calls/second.
-- Average latency across runs: approximately 7.98 ms.
-- All 3,000 records were successfully stored.
+**Concurrent benchmark (three runs per configuration, 1,000 calls per run):**
 
-**Concurrent engine and database benchmark**
+| Workers | Average throughput | Average P95 | Worst P99 |
+|---|---:|---:|---:|
+| 5 | 980.30 calls/sec | 1.25 ms | 145.49 ms |
+| 10 | 813.30 calls/sec | 1.17 ms | 464.39 ms |
+| 20 | 646.40 calls/sec | 1.26 ms | 1,079.03 ms |
 
-- 1,000 calls with 5, 10, and 20 worker threads.
-- Throughput: 135.92, 142.85, and 152.49 calls/second, respectively.
-- At 5 workers, P95 and P99 latency were 104.29 ms and 185.55 ms.
-- At 20 workers, P95 and P99 increased to 606.62 ms and 2,437.88 ms.
-- All tested records were stored successfully. Higher concurrency produced diminishing throughput gains and significantly increased tail latency.
+All 9,000 concurrent benchmark records were stored successfully.
 
-**HTTP API benchmarks**
+**Limitations:** These are local synthetic benchmarks, not production deployment measurements. Concurrent task latency excludes executor queue waiting. Increasing worker counts increased tail latency, indicating SQLite contention. Production deployment at 100,000 calls/day requires further load testing, peak-load validation and potentially a dedicated database or connection pool.
 
-- Concurrent POST: 500 requests per run, three runs; average throughput 118.73 requests/second. All 1,500 requests returned HTTP 200.
-- Concurrent GET: 500 requests; throughput 502.14 requests/second. All requests returned HTTP 200.
-- Mixed workload: 250 GET and 250 POST requests per run, three runs; average combined throughput 190.05 requests/second. All 1,500 requests returned HTTP 200.
-- In the mixed workload, average POST P95 latency across runs was approximately 105.72 ms, while GET P95 averaged approximately 27.49 ms.
-
-**Limitations and interpretation**
-
-These are local, in-process prototype benchmarks, not production deployment or network-throughput measurements. They do not establish capacity for 100,000 daily calls under real traffic patterns. SQLite write contention is visible as concurrency increases. Production deployment would require load testing with a network server, durable scalable storage, monitoring, and capacity testing under representative burst traffic.
 ## 7. Trade-Off Analysis & Scalability Limits
-The prototype favors deterministic behavior and low operational complexity over distributed infrastructure. At 10× traffic, SQLite and synchronous request processing become bottlenecks. A production evolution would add a durable queue, horizontally scaled workers, managed relational storage, partitioning/retention, and backpressure.
+
+The prototype prioritizes deterministic behavior, auditability, and low operational complexity. Thread-local connections reduce repeated connection overhead, but SQLite still serializes writes. Production evolution would require a durable queue, horizontally scaled workers, managed relational storage, monitoring, retention policies, backpressure, and representative load testing.
 
 ## 8. AI Assistance Audit Log
-[Name the actual AI assistants and developer tools used. Include one real flawed suggestion/assumption, how it was diagnosed, and the fix.]
+
+**Tools used:** ChatGPT for architecture discussion, code review, debugging, and documentation; Visual Studio Code for implementation; Python and pytest for execution and verification.
+
+**Flawed suggestion and correction:** An initial connection-reuse implementation introduced persistent SQLite connections but the benchmark did not close them before temporary-directory cleanup. On Windows, this caused a `PermissionError` because the database file was still open. The benchmark was corrected to call `store.close_all()` after worker completion and record verification, before temporary-directory cleanup. Subsequent concurrency runs completed successfully.

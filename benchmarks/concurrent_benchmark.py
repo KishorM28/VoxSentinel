@@ -10,7 +10,8 @@ from src.voiceguard.models import CallSubmission
 from src.voiceguard.store import AuditStore
 
 TOTAL_CALLS = 1000
-WORKERS = 5
+WORKER_COUNTS = [5, 10, 20]
+REPEATS = 3
 
 
 def create_call(index: int) -> CallSubmission:
@@ -37,10 +38,11 @@ def process_call(index, engine, store):
     start = time.perf_counter()
     result = engine.evaluate(call)
     store.save_or_get(result, payload)
+
     return (time.perf_counter() - start) * 1000
 
 
-def main():
+def run_once(workers, repeat):
     engine = AuditEngine()
 
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -49,7 +51,7 @@ def main():
         start_time = time.perf_counter()
         latencies = []
 
-        with ThreadPoolExecutor(max_workers=WORKERS) as executor:
+        with ThreadPoolExecutor(max_workers=workers) as executor:
             futures = [
                 executor.submit(process_call, i, engine, store)
                 for i in range(TOTAL_CALLS)
@@ -65,21 +67,65 @@ def main():
             for i in range(TOTAL_CALLS)
         )
 
-    sorted_latencies = sorted(latencies)
-    p95_index = min(len(sorted_latencies) - 1, int(0.95 * len(sorted_latencies)))
-    p99_index = min(len(sorted_latencies) - 1, int(0.99 * len(sorted_latencies)))
+        # Close persistent SQLite connections before temp directory cleanup.
+        store.close_all()
 
-    print("\n========== CONCURRENT BENCHMARK ==========")
-    print(f"Total calls       : {TOTAL_CALLS}")
-    print(f"Worker threads    : {WORKERS}")
-    print(f"Stored calls      : {stored_count}")
-    print(f"Total time        : {total_time:.3f} seconds")
-    print(f"Throughput        : {TOTAL_CALLS / total_time:.2f} calls/second")
-    print(f"Average latency   : {statistics.mean(latencies):.3f} ms")
-    print(f"Median latency    : {statistics.median(latencies):.3f} ms")
-    print(f"P95 latency       : {sorted_latencies[p95_index]:.3f} ms")
-    print(f"P99 latency       : {sorted_latencies[p99_index]:.3f} ms")
-    print("==========================================\n")
+    sorted_latencies = sorted(latencies)
+    p95_index = min(
+        len(sorted_latencies) - 1,
+        int(0.95 * len(sorted_latencies))
+    )
+    p99_index = min(
+        len(sorted_latencies) - 1,
+        int(0.99 * len(sorted_latencies))
+    )
+
+    return {
+        "repeat": repeat,
+        "throughput": TOTAL_CALLS / total_time,
+        "p95": sorted_latencies[p95_index],
+        "p99": sorted_latencies[p99_index],
+        "stored": stored_count,
+    }
+
+
+def main():
+    for workers in WORKER_COUNTS:
+        results = []
+
+        print(f"\n========== {workers} WORKERS ==========")
+
+        for repeat in range(1, REPEATS + 1):
+            result = run_once(workers, repeat)
+            results.append(result)
+
+            print(
+                f"Run {repeat}: "
+                f"Throughput={result['throughput']:.2f} calls/sec | "
+                f"P95={result['p95']:.2f} ms | "
+                f"P99={result['p99']:.2f} ms | "
+                f"Stored={result['stored']}"
+            )
+
+        throughputs = [r["throughput"] for r in results]
+        p95_values = [r["p95"] for r in results]
+        p99_values = [r["p99"] for r in results]
+
+        print("\nSUMMARY")
+        print(
+            f"Average throughput : "
+            f"{statistics.mean(throughputs):.2f} calls/sec"
+        )
+        print(
+            f"Average P95        : "
+            f"{statistics.mean(p95_values):.2f} ms"
+        )
+        print(f"Worst P99          : {max(p99_values):.2f} ms")
+        print(
+            f"Total stored       : {sum(r['stored'] for r in results)} / "
+            f"{TOTAL_CALLS * REPEATS}"
+        )
+        print("======================================")
 
 
 if __name__ == "__main__":
