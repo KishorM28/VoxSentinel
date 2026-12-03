@@ -115,3 +115,58 @@ def test_authentication_fails_when_server_key_is_not_configured(
 
     assert response.status_code == 503
     assert response.json()["detail"] == "Authentication is not configured"
+
+
+def test_audit_redacts_pii_from_response_and_storage(client):
+    payload = {
+        "call_id": "pii-integration-001",
+        "turns": [
+            {
+                "speaker": "agent",
+                "text": (
+                    "Your approval is 100% guaranteed! "
+                    "Contact me at kishor@gmail.com "
+                    "or 9876543210."
+                )
+            }
+        ]
+    }
+
+    # Submit the audit
+    response = client.post("/v1/audits", json=payload)
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    # Policy violation must still be detected
+    assert body["status"] == "flagged"
+    assert any(
+        finding["rule_id"] == "VG-001"
+        for finding in body["findings"]
+    )
+
+    # Evidence must contain redaction markers
+    evidence = body["findings"][0]["evidence"]
+
+    assert "[EMAIL_REDACTED]" in evidence
+    assert "[PHONE_REDACTED]" in evidence
+
+    # Original PII must not appear in the response
+    assert "kishor@gmail.com" not in evidence
+    assert "9876543210" not in evidence
+
+    # Retrieve the persisted audit
+    retrieved = client.get(
+        "/v1/audits/pii-integration-001"
+    )
+
+    assert retrieved.status_code == 200
+
+    stored_evidence = retrieved.json()["findings"][0]["evidence"]
+
+    assert "[EMAIL_REDACTED]" in stored_evidence
+    assert "[PHONE_REDACTED]" in stored_evidence
+    assert "kishor@gmail.com" not in stored_evidence
+    assert "9876543210" not in stored_evidence
+
