@@ -1,5 +1,6 @@
 
 import pytest
+from src.voiceguard.policy_config import validate_policy_config
 
 from src.voiceguard.models import CallSubmission
 from src.voiceguard.policies import run_rules
@@ -82,3 +83,140 @@ def test_unsupported_policy_version_is_rejected():
     with pytest.raises(ValueError, match="Unsupported policy version"):
         load_rules("v999")
 
+def test_valid_policy_config():
+    config = {
+        "v1": {
+            "VG-001": {
+                "category": "test",
+                "severity": "high",
+                "description": "Test policy",
+                "phrases": ("guaranteed approval",),
+            }
+        }
+    }
+
+    validate_policy_config(config)
+
+
+def test_invalid_severity_is_rejected():
+    config = {
+        "v1": {
+            "VG-001": {
+                "category": "test",
+                "severity": "extreme",
+                "description": "Test policy",
+                "phrases": ("test phrase",),
+            }
+        }
+    }
+
+    with pytest.raises(ValueError, match="Invalid severity"):
+        validate_policy_config(config)
+
+
+def test_missing_required_field_is_rejected():
+    config = {
+        "v1": {
+            "VG-001": {
+                "category": "test",
+                "severity": "high",
+                "description": "Test policy",
+            }
+        }
+    }
+
+    with pytest.raises(ValueError, match="missing fields"):
+        validate_policy_config(config)
+
+
+def test_invalid_policy_id_is_rejected():
+    config = {
+        "v1": {
+            "INVALID-ID": {
+                "category": "test",
+                "severity": "high",
+                "description": "Test policy",
+                "phrases": ("test phrase",),
+            }
+        }
+    }
+
+    with pytest.raises(ValueError, match="Invalid policy ID"):
+        validate_policy_config(config)
+def test_policy_rules_are_cached():
+    from src.voiceguard.policies import load_rules
+
+    load_rules.cache_clear()
+
+    first = load_rules("v1")
+    second = load_rules("v1")
+
+    assert first is second
+    assert load_rules.cache_info().hits == 1
+def test_duplicate_phrases_are_rejected():
+    config = {
+        "v1": {
+            "VG-001": {
+                "category": "test",
+                "severity": "high",
+                "description": "Test policy",
+                "phrases": (
+                    "Tell me your OTP",
+                    "tell me your otp",
+                ),
+            }
+        }
+    }
+
+    with pytest.raises(ValueError, match="duplicate phrases"):
+        validate_policy_config(config)
+
+def test_v2_loads_expected_rules():
+    rules = load_rules("v2")
+
+    assert len(rules) == 2
+    assert {rule.rule_id for rule in rules} == {"VG-001", "VG-002"}
+
+def test_v1_and_v2_configurations_are_independent():
+    from src.voiceguard.policy_config import POLICY_CONFIG
+
+    original_v1_phrase = POLICY_CONFIG["v1"]["VG-001"]["phrases"]
+
+    POLICY_CONFIG["v2"]["VG-001"]["phrases"] = (
+        "a completely different test phrase",
+    )
+
+    assert POLICY_CONFIG["v1"]["VG-001"]["phrases"] == original_v1_phrase
+    assert POLICY_CONFIG["v2"]["VG-001"]["phrases"] != original_v1_phrase
+
+    # Restore v2 so other tests are not affected.
+    POLICY_CONFIG["v2"]["VG-001"]["phrases"] = original_v1_phrase
+    load_rules.cache_clear()
+
+
+def test_v2_loads_expected_rules():
+    rules = load_rules("v2")
+
+    assert len(rules) == 3
+    assert {rule.rule_id for rule in rules} == {
+        "VG-001", "VG-002", "VG-003"
+    }
+
+def test_v1_does_not_detect_vg003():
+    from src.voiceguard.models import CallSubmission, Turn
+    from src.voiceguard.policies import run_rules
+
+    call = CallSubmission(
+        call_id="v1-sensitive-001",
+        policy_version="v1",
+        turns=[
+            Turn(
+                speaker="agent",
+                text="Please tell me your Aadhaar number."
+            )
+        ],
+    )
+
+    findings = run_rules(call)
+
+    assert not any(f.rule_id == "VG-003" for f in findings)
