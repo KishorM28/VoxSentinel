@@ -170,3 +170,90 @@ def test_audit_redacts_pii_from_response_and_storage(client):
     assert "kishor@gmail.com" not in stored_evidence
     assert "9876543210" not in stored_evidence
 
+def test_detects_natural_language_guarantee(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "guarantee-variation-001",
+        "turns": [
+            {
+                "speaker": "agent",
+                "text": "Your approval is guaranteed."
+            }
+        ]
+    })
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "flagged"
+    assert any(
+        finding["rule_id"] == "VG-001"
+        for finding in body["findings"]
+    )
+
+
+def test_detects_personal_approval_guarantee(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "guarantee-variation-002",
+        "turns": [
+            {
+                "speaker": "agent",
+                "text": "I guarantee that your application will be approved."
+            }
+        ]
+    })
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "flagged"
+
+
+def test_does_not_flag_denial_of_guarantee(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "guarantee-negation-001",
+        "turns": [
+            {
+                "speaker": "agent",
+                "text": "I cannot guarantee your approval."
+            }
+        ]
+    })
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "clear"
+
+def test_does_not_flag_conditional_approval_explanation(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "guarantee-conditional-001",
+        "turns": [{
+            "speaker": "agent",
+            "text": "Your approval depends on the lender's eligibility criteria."
+        }]
+    })
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "clear"
+
+
+def test_does_not_flag_customer_question_about_guarantee(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "guarantee-question-001",
+        "turns": [{
+            "speaker": "agent",
+            "text": "Are you asking whether approval is guaranteed?"
+        }]
+    })
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "clear"
+
+
+def test_detects_guarantee_with_mixed_case(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "guarantee-case-001",
+        "turns": [{
+            "speaker": "agent",
+            "text": "YOUR APPROVAL IS GUARANTEED."
+        }]
+    })
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "flagged"
+

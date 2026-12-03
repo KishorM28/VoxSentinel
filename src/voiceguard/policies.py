@@ -1,4 +1,7 @@
+
+import re
 from dataclasses import dataclass
+
 from .models import CallSubmission, Finding
 
 
@@ -11,8 +14,6 @@ class Rule:
     phrases: tuple[str, ...]
 
 
-# These are illustrative demo policies, not a claim about any particular
-# company's official policy. Replace/extend them with the coordinator's rubric.
 RULES = (
     Rule(
         rule_id="VG-001",
@@ -44,16 +45,62 @@ RULES = (
 )
 
 
+# Natural-language patterns for unsupported approval guarantees.
+GUARANTEE_PATTERNS = (
+    re.compile(
+        r"\byour\s+(?:loan\s+)?approval\s+is\s+guaranteed\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bi\s+guarantee\s+(?:that\s+)?"
+        r"your\s+(?:loan\s+)?application\s+will\s+be\s+approved\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+def matches_rule(rule: Rule, text: str) -> bool:
+    normalized = " ".join(text.casefold().split())
+
+    # Preserve existing exact phrase rules.
+    if any(phrase in normalized for phrase in rule.phrases):
+        return True
+
+    # Apply additional natural-language patterns to VG-001.
+    if rule.rule_id == "VG-001":
+        # Avoid flagging explicit denials such as
+        # "I cannot guarantee your approval."
+        denial_patterns = (
+            r"\b(?:cannot|can't|cannot possibly|won't|will not)\s+"
+            r"guarantee\b",
+            r"\bnot\s+guaranteed\b",
+        )
+
+        if any(
+            re.search(pattern, normalized)
+            for pattern in denial_patterns
+        ):
+            return False
+
+        return any(
+            pattern.search(text)
+            for pattern in GUARANTEE_PATTERNS
+        )
+
+    return False
+
+
 def run_rules(call: CallSubmission) -> list[Finding]:
-    findings: list[Finding] = []
+    findings = []
+
     for index, turn in enumerate(call.turns):
         if turn.speaker.value != "agent":
             continue
-        normalized = " ".join(turn.text.casefold().split())
+
         for rule in RULES:
-            for phrase in rule.phrases:
-                if phrase in normalized:
-                    findings.append(Finding(
+            if matches_rule(rule, turn.text):
+                findings.append(
+                    Finding(
                         rule_id=rule.rule_id,
                         category=rule.category,
                         severity=rule.severity,
@@ -61,6 +108,7 @@ def run_rules(call: CallSubmission) -> list[Finding]:
                         evidence=turn.text[:500],
                         turn_index=index,
                         source="deterministic",
-                    ))
-                    break
+                    )
+                )
+
     return findings
