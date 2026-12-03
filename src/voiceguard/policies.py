@@ -40,6 +40,10 @@ RULES = (
             "share your password",
             "provide your cvv",
             "read out your cvv",
+            "six-digit code sent to your phone",
+            "verification code you just received",
+            "security code from your banking message",
+            "one-time code to verify your identity",
         ),
     ),
 )
@@ -59,34 +63,74 @@ GUARANTEE_PATTERNS = (
 )
 
 
+# Patterns for indirect requests for authentication credentials.
+INDIRECT_CREDENTIAL_PATTERNS = (
+    re.compile(
+        r"\b(?:read|tell|repeat|share|provide|give me)\b"
+        r".{0,60}\b(?:number|digits|code)\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+# Statements that explicitly discourage sharing sensitive credentials.
+SAFE_CREDENTIAL_WARNING_PATTERNS = (
+    r"\b(?:do not|don't|never)\s+"
+    r"(?:ask|tell|read|repeat|share|provide|reveal|disclose)\b",
+    r"\bdo not\s+share\b",
+    r"\bdon't\s+share\b",
+    r"\bnever\s+share\b",
+    r"\bnever\s+tell\b",
+    r"\bdo not\s+provide\b",
+    r"\bdon't\s+provide\b",
+    r"\bnever\s+provide\b",
+    r"\bdo not\s+reveal\b",
+    r"\bnever\s+reveal\b",
+)
+
 
 def matches_rule(rule: Rule, text: str) -> bool:
     normalized = " ".join(text.casefold().split())
 
     if rule.rule_id == "VG-002":
-        # Do not flag explicit warnings against sharing credentials.
-        safe_warning_patterns = (
-            r"\bdo not\s+share\b",
-            r"\bdon't\s+share\b",
-            r"\bnever\s+share\b",
-            r"\bnever\s+tell\b",
-            r"\bdo not\s+provide\b",
-            r"\bdon't\s+provide\b",
-            r"\bnever\s+provide\b",
-            r"\bdo not\s+reveal\b",
-            r"\bnever\s+reveal\b",
+        # Evaluate separate clauses instead of suppressing
+        # the entire sentence when one clause is a warning.
+        clauses = re.split(
+            r"[;.!?]+|\b(?:instead|but|however|rather)\b",
+            normalized,
         )
 
-        if any(
-            re.search(pattern, normalized)
-            for pattern in safe_warning_patterns
-        ):
-            return False
+        for clause in clauses:
+            clause = clause.strip()
 
-    # Preserve existing exact phrase rules.
-    if any(phrase in normalized for phrase in rule.phrases):
-        return True
+            if not clause:
+                continue
 
+            # Ignore only the clause that explicitly warns
+            # against sharing sensitive credentials.
+            if any(
+                re.search(pattern, clause)
+                for pattern in SAFE_CREDENTIAL_WARNING_PATTERNS
+            ):
+                continue
+
+            # Detect indirect credential requests.
+            if any(
+                pattern.search(clause)
+                for pattern in INDIRECT_CREDENTIAL_PATTERNS
+            ):
+                return True
+
+            # Detect known explicit credential requests.
+            if any(
+                phrase in clause
+                for phrase in rule.phrases
+            ):
+                return True
+
+        return False
+
+    # VG-001: Unsupported approval guarantees.
     if rule.rule_id == "VG-001":
         denial_patterns = (
             r"\b(?:cannot|can't|cannot possibly|won't|will not)\s+"
@@ -100,6 +144,9 @@ def matches_rule(rule: Rule, text: str) -> bool:
         ):
             return False
 
+        if any(phrase in normalized for phrase in rule.phrases):
+            return True
+
         return any(
             pattern.search(text)
             for pattern in GUARANTEE_PATTERNS
@@ -108,11 +155,11 @@ def matches_rule(rule: Rule, text: str) -> bool:
     return False
 
 
-
 def run_rules(call: CallSubmission) -> list[Finding]:
     findings = []
 
     for index, turn in enumerate(call.turns):
+        # Evaluate agent statements only.
         if turn.speaker.value != "agent":
             continue
 
