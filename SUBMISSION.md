@@ -29,8 +29,35 @@ FastAPI and Pydantic provide typed ingestion and schema validation. A determinis
 - [Add test evidence and any additional invariants actually implemented.]
 
 ## 6. Empirical Benchmarks & Performance Metrics
-[Run benchmarks on the submission machine. Report measured p50/p95/p99 latency, throughput, test count, CPU/RAM, Python version, and dataset size. Do not insert estimates as measured results.]
+### Empirical Benchmarks
 
+All benchmarks were conducted locally on a Windows 11 laptop using Python 3.11.8, SQLite, FastAPI TestClient, and 5 worker threads unless otherwise specified.
+
+**Sequential engine and database benchmark**
+
+- 1,000 calls per run; three runs.
+- Average throughput: 124.48 calls/second.
+- Average latency across runs: approximately 7.98 ms.
+- All 3,000 records were successfully stored.
+
+**Concurrent engine and database benchmark**
+
+- 1,000 calls with 5, 10, and 20 worker threads.
+- Throughput: 135.92, 142.85, and 152.49 calls/second, respectively.
+- At 5 workers, P95 and P99 latency were 104.29 ms and 185.55 ms.
+- At 20 workers, P95 and P99 increased to 606.62 ms and 2,437.88 ms.
+- All tested records were stored successfully. Higher concurrency produced diminishing throughput gains and significantly increased tail latency.
+
+**HTTP API benchmarks**
+
+- Concurrent POST: 500 requests per run, three runs; average throughput 118.73 requests/second. All 1,500 requests returned HTTP 200.
+- Concurrent GET: 500 requests; throughput 502.14 requests/second. All requests returned HTTP 200.
+- Mixed workload: 250 GET and 250 POST requests per run, three runs; average combined throughput 190.05 requests/second. All 1,500 requests returned HTTP 200.
+- In the mixed workload, average POST P95 latency across runs was approximately 105.72 ms, while GET P95 averaged approximately 27.49 ms.
+
+**Limitations and interpretation**
+
+These are local, in-process prototype benchmarks, not production deployment or network-throughput measurements. They do not establish capacity for 100,000 daily calls under real traffic patterns. SQLite write contention is visible as concurrency increases. Production deployment would require load testing with a network server, durable scalable storage, monitoring, and capacity testing under representative burst traffic.
 ## 7. Trade-Off Analysis & Scalability Limits
 The prototype favors deterministic behavior and low operational complexity over distributed infrastructure. At 10× traffic, SQLite and synchronous request processing become bottlenecks. A production evolution would add a durable queue, horizontally scaled workers, managed relational storage, partitioning/retention, and backpressure.
 
