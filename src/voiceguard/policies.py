@@ -3,6 +3,7 @@ import re
 from dataclasses import dataclass
 
 from .models import CallSubmission, Finding
+from .policy_config import POLICY_CONFIG
 
 
 @dataclass(frozen=True)
@@ -14,39 +15,26 @@ class Rule:
     phrases: tuple[str, ...]
 
 
-RULES = (
-    Rule(
-        rule_id="VG-001",
-        category="unsupported_guarantee",
-        severity="high",
-        description="Agent appears to make an absolute guarantee or promise.",
-        phrases=(
-            "guaranteed approval",
-            "100% guaranteed",
-            "guaranteed returns",
-            "you will definitely be approved",
-            "i guarantee you will",
-        ),
-    ),
-    Rule(
-        rule_id="VG-002",
-        category="sensitive_credential_request",
-        severity="critical",
-        description="Agent appears to request a highly sensitive credential.",
-        phrases=(
-            "tell me your otp",
-            "share your otp",
-            "tell me your password",
-            "share your password",
-            "provide your cvv",
-            "read out your cvv",
-            "six-digit code sent to your phone",
-            "verification code you just received",
-            "security code from your banking message",
-            "one-time code to verify your identity",
-        ),
-    ),
-)
+def load_rules(policy_version: str) -> tuple[Rule, ...]:
+    """Load rules for the requested policy version."""
+
+    version_config = POLICY_CONFIG.get(policy_version)
+
+    if version_config is None:
+        raise ValueError(
+            f"Unsupported policy version: {policy_version}"
+        )
+
+    return tuple(
+        Rule(
+            rule_id=rule_id,
+            category=config["category"],
+            severity=config["severity"],
+            description=config["description"],
+            phrases=config["phrases"],
+        )
+        for rule_id, config in version_config.items()
+    )
 
 
 # Natural-language patterns for unsupported approval guarantees.
@@ -156,14 +144,17 @@ def matches_rule(rule: Rule, text: str) -> bool:
 
 
 def run_rules(call: CallSubmission) -> list[Finding]:
+    """Evaluate agent turns using the call's selected policy version."""
+
     findings = []
+    rules = load_rules(call.policy_version)
 
     for index, turn in enumerate(call.turns):
         # Evaluate agent statements only.
         if turn.speaker.value != "agent":
             continue
 
-        for rule in RULES:
+        for rule in rules:
             if matches_rule(rule, turn.text):
                 findings.append(
                     Finding(

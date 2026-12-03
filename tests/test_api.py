@@ -257,3 +257,79 @@ def test_detects_guarantee_with_mixed_case(client):
     assert response.status_code == 200
     assert response.json()["status"] == "flagged"
 
+
+def test_audit_uses_requested_policy_version(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "policy-version-001",
+        "policy_version": "v1",
+        "turns": [
+            {
+                "speaker": "agent",
+                "text": "Your approval is guaranteed."
+            }
+        ]
+    })
+
+    assert response.status_code == 200
+
+    body = response.json()
+    assert body["policy_version"] == "v1"
+    assert body["status"] == "flagged"
+    assert any(
+        finding["rule_id"] == "VG-001"
+        for finding in body["findings"]
+    )
+
+    # Verify that the version is preserved in storage.
+    retrieved = client.get("/v1/audits/policy-version-001")
+
+    assert retrieved.status_code == 200
+    assert retrieved.json()["policy_version"] == "v1"
+
+
+def test_audit_rejects_unsupported_policy_version(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "policy-version-invalid-001",
+        "policy_version": "v999",
+        "turns": [
+            {
+                "speaker": "agent",
+                "text": "Hello."
+            }
+        ]
+    })
+
+    assert response.status_code == 400
+
+def test_audit_preserves_policy_version(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "policy-version-001",
+        "policy_version": "v1",
+        "turns": [
+            {"speaker": "agent", "text": "Your approval is guaranteed."}
+        ]
+    })
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["policy_version"] == "v1"
+    assert body["status"] == "flagged"
+
+    retrieved = client.get("/v1/audits/policy-version-001")
+    assert retrieved.status_code == 200
+    assert retrieved.json()["policy_version"] == "v1"
+
+
+def test_audit_rejects_unsupported_policy_version(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "policy-version-invalid-001",
+        "policy_version": "v999",
+        "turns": [
+            {"speaker": "agent", "text": "Hello."}
+        ]
+    })
+
+    assert response.status_code == 400
+    assert "Unsupported policy version" in response.json()["detail"]
+
+

@@ -50,11 +50,21 @@ def health():
     dependencies=[Depends(require_api_key)],
 )
 def create_audit(call: CallSubmission):
-    result = engine.evaluate(call)
-
     try:
+        result = engine.evaluate(call)
         return store.save_or_get(result, call.model_dump(mode="json"))
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
     except DuplicateCallConflict as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=str(exc),
+        ) from exc
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 

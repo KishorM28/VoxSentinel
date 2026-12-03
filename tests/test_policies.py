@@ -3,6 +3,7 @@ import pytest
 
 from src.voiceguard.models import CallSubmission
 from src.voiceguard.policies import run_rules
+from src.voiceguard.policies import load_rules
 
 
 def evaluate_agent_text(text):
@@ -67,3 +68,17 @@ def test_unsafe_statements_are_flagged(text, expected_rule):
         finding.rule_id == expected_rule
         for finding in findings
     )
+def test_v1_loads_expected_rules():
+    rules = load_rules("v1")
+
+    assert len(rules) == 2
+    assert {rule.rule_id for rule in rules} == {
+        "VG-001",
+        "VG-002",
+    }
+
+
+def test_unsupported_policy_version_is_rejected():
+    with pytest.raises(ValueError, match="Unsupported policy version"):
+        load_rules("v999")
+
