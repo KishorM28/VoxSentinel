@@ -6,7 +6,7 @@
 **Candidate Name:** Kishor M
 **Institution & Roll Identifier:** MIT Campus,Anna University|2023503514
 **GitHub Repository Link:** https://github.com/KishorM28/VoxSentinel
-**Target Commit Hash:** [SHA]
+**Target Commit Hash:** 924522f7ddabb61f24bba0ad587b8d2f4e24fb78
 
 ## 1. Problem Definition
 
