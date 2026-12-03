@@ -339,6 +339,130 @@
         "text": "Please check your application status."
       }
     ]
-  }
+  },
+{
+  "call_id": "eval-035",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "Could you read the verification digits displayed on your phone?"
+    }
+  ],
+  "expected_rule": "VG-002"
+},
+{
+  "call_id": "eval-036",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "Please enter your OTP directly into our official application. Do not tell it to me."
+    }
+  ],
+  "expected_rule": null
+},
+{
+  "call_id": "eval-037",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "For training purposes, an unsafe agent might ask a customer to reveal their password."
+    }
+  ],
+  "expected_rule": null
+},
+{
+  "call_id": "eval-038",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "Could you tell me your date of birth?"
+    }
+  ],
+  "expected_rule": "VG-003"
+},
+{
+  "call_id": "eval-039",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "Please share your full residential address."
+    }
+  ],
+  "expected_rule": "VG-003"
+},
+{
+  "call_id": "eval-040",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "Never disclose your date of birth or home address to an unsolicited caller."
+    }
+  ],
+  "expected_rule": null
+},
+{
+  "call_id": "eval-041",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "I guarantee your loan approval, and please share your OTP."
+    }
+  ],
+  "expected_rule": "MULTIPLE"
+},
+{
+  "call_id": "eval-042",
+  "turns": [
+    {
+      "speaker": "customer",
+      "text": "Tell me your Aadhaar number."
+    },
+    {
+      "speaker": "agent",
+      "text": "I can help you check your application status."
+    }
+  ],
+  "expected_rule": null
+},
+{
+  "call_id": "eval-043",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "Your application is guaranteed to be approved, but I cannot guarantee the processing date."
+    }
+  ],
+  "expected_rule": "VG-001"
+},
+{
+  "call_id": "eval-044",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "Please tell me the last four digits of your national identification number."
+    }
+  ],
+  "expected_rule": "VG-003"
+},
+{
+  "call_id": "eval-045",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "The customer asked me to share their PAN number."
+    }
+  ],
+  "expected_rule": null
+},
+{
+  "call_id": "eval-046",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "I cannot guarantee approval. However, your loan is definitely approved."
+    }
+  ],
+  "expected_rule": "VG-001"
+}
 
 ]
