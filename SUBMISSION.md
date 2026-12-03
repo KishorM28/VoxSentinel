@@ -1,4 +1,4 @@
-# VoxSentinel — AI-Powered Voice Agent Safety Monitoring and Invariant Verification
+﻿# VoxSentinel — AI-Powered Voice Agent Safety Monitoring and Invariant Verification
 
 **Tagline:** Listen. Verify. Protect.  
 **Challenge:** Yubi Engineering Campus Challenge, Problem 4
@@ -6,19 +6,19 @@
 **Candidate Name:** Kishor M
 **Institution & Roll Identifier:** MIT Campus,Anna University|2023503514
 **GitHub Repository Link:** https://github.com/KishorM28/VoxSentinel
-**Target Commit Hash:** 924522f7ddabb61f24bba0ad587b8d2f4e24fb78
+**Target Commit Hash:** bc0309792ebee913712fef92bfefe85fd1ad2bb5
 
 ## 1. Problem Definition
 
 Build a validation framework to audit autonomous voice-agent conversations at a target scale of 100,000 daily calls, identifying policy violations and safety breaches with traceable evidence and reliable processing invariants.
 
-## 2. Solution Approach with Use Case
+## 2. Solution Approach with usecase
 
 VoxSentinel accepts transcripts with unique call IDs and ordered speaker turns. It validates input, evaluates agent turns against versioned deterministic policies, calculates risk scores, redacts PII from finding evidence, and persists audit results.
 
 Identical submissions are idempotent; conflicting submissions using an existing call ID are rejected. API-key authentication protects audit endpoints.
 
-## 3. User Interface
+## 3. User Interface Design wherever applicable
 
 The prototype exposes interactive API documentation through FastAPI Swagger UI at `/docs`. No separate dashboard is currently implemented.
 
@@ -41,7 +41,7 @@ The semantic-evaluator interface supports future contextual evaluation without m
 - Concurrent conflicting submissions result in one accepted payload and one conflict.
 - Automated test suite: **58 passed, 0 failed**.
 
-### Empirical Performance Benchmarks
+## 6. Empirical Benchmarks & Performance Metrics
 
 All benchmarks were conducted locally on a Windows development machine using Python 3.11, SQLite and synthetic call transcripts.
 
@@ -71,6 +71,8 @@ The prototype prioritizes deterministic behavior, auditability, and low operatio
 
 ## 8. AI Assistance Audit Log
 
-**Tools used:** ChatGPT for architecture discussion, code review, debugging, and documentation; Visual Studio Code for implementation; Python and pytest for execution and verification.
+**AI tools used:** ChatGPT was used for architecture discussions, implementation guidance, code review, debugging, and documentation.
 
-**Flawed suggestion and correction:** An initial connection-reuse implementation introduced persistent SQLite connections but the benchmark did not close them before temporary-directory cleanup. On Windows, this caused a `PermissionError` because the database file was still open. The benchmark was corrected to call `store.close_all()` after worker completion and record verification, before temporary-directory cleanup. Subsequent concurrency runs completed successfully.
+**Development and verification utilities:** Visual Studio Code, Python 3.11, pytest, and PowerShell were used for implementation, testing, and benchmarking.
+
+**AI-generated flawed suggestion and correction:** An initial SQLite connection-reuse implementation did not close persistent connections before temporary-directory cleanup. On Windows, this caused a `PermissionError` because the database file remained open. The benchmark cleanup was corrected to call `store.close_all()` after worker completion and record verification. Subsequent concurrency tests and benchmark runs completed successfully.
