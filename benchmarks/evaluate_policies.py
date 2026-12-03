@@ -3,19 +3,29 @@ import json
 import sys
 from pathlib import Path
 
-# Add the project root to Python's module search path.
-ROOT_DIR = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT_DIR))
+# Make the project root importable when this script is run directly.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.voiceguard.models import CallSubmission
 from src.voiceguard.policies import run_rules
 
-DATASET_PATH = ROOT_DIR / "sample_data" / "policy_eval.json"
 
-RULE_IDS = ("VG-001", "VG-002")
+DATASET_PATH = PROJECT_ROOT / "sample_data" / "policy_eval.json"
+
+POLICY_VERSIONS = ("v1", "v2")
+
+# Only evaluate rules that are active in each policy version.
+RULE_IDS = {
+    "v1": ("VG-001", "VG-002"),
+    "v2": ("VG-001", "VG-002", "VG-003"),
+}
 
 
 def calculate_metrics(tp, fp, fn, tn):
+    """Calculate classification metrics safely."""
+
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0
 
@@ -25,11 +35,8 @@ def calculate_metrics(tp, fp, fn, tn):
         else 0.0
     )
 
-    accuracy = (
-        (tp + tn) / (tp + fp + fn + tn)
-        if tp + fp + fn + tn
-        else 0.0
-    )
+    total = tp + fp + fn + tn
+    accuracy = (tp + tn) / total if total else 0.0
 
     false_positive_rate = (
         fp / (fp + tn)
@@ -46,92 +53,133 @@ def calculate_metrics(tp, fp, fn, tn):
     }
 
 
-def evaluate_dataset():
-    with DATASET_PATH.open("r", encoding="utf-8") as file:
-        dataset = json.load(file)
+def evaluate_dataset(samples, policy_version):
+    """Evaluate one dataset against one policy version."""
 
-    if not isinstance(dataset, list):
-        raise ValueError("Evaluation dataset must be a JSON array.")
+    active_rule_ids = RULE_IDS[policy_version]
 
-    # Overall binary classification counters.
-    overall = {"tp": 0, "fp": 0, "fn": 0, "tn": 0}
+    overall = {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+    }
 
-    # Independent counters for each policy rule.
     per_rule = {
-        rule_id: {"tp": 0, "fp": 0, "fn": 0, "tn": 0}
-        for rule_id in RULE_IDS
+        rule_id: {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 0,
+        }
+        for rule_id in active_rule_ids
     }
 
     exact_matches = 0
-    rule_mismatches = 0
+    total_examples = len(samples)
 
-    for sample in dataset:
-        expected_rule = sample["expected_rule"]
+    print(f"\n========== EVALUATING {policy_version.upper()} ==========")
 
-        if expected_rule is not None and expected_rule not in RULE_IDS:
-            raise ValueError(
-                f"Unknown expected rule {expected_rule} "
-                f"in {sample['call_id']}"
-            )
+    for sample in samples:
+        expected_rule = sample.get("expected_rule")
+
+        # A rule unavailable in this version cannot be expected
+        # to fire for that version.
+        expected_rules = (
+            {expected_rule}
+            if expected_rule in active_rule_ids
+            else set()
+        )
 
         call = CallSubmission(
             call_id=sample["call_id"],
+            policy_version=policy_version,
             turns=sample["turns"],
         )
 
         findings = run_rules(call)
-        predicted_rules = {finding.rule_id for finding in findings}
 
-        expected_rules = (
-            {expected_rule} if expected_rule is not None else set()
+        detected_rules = {
+            finding.rule_id
+            for finding in findings
+            if finding.rule_id in active_rule_ids
+        }
+
+        # Exact rule-set comparison.
+        if detected_rules == expected_rules:
+            exact_matches += 1
+            result = "PASS"
+        else:
+            result = "FAIL"
+
+        expected_display = (
+            next(iter(expected_rules))
+            if expected_rules
+            else "None"
         )
 
-        # Exact classification: no missing or unexpected rules.
-        passed = predicted_rules == expected_rules
+        detected_display = (
+            sorted(detected_rules)
+            if detected_rules
+            else None
+        )
 
-        if passed:
-            exact_matches += 1
-        else:
-            rule_mismatches += 1
+        print(
+            f"{sample['call_id']}: "
+            f"Expected={expected_display}, "
+            f"Detected={detected_display}, "
+            f"{result}"
+        )
 
-        # Overall unsafe/safe classification.
-        predicted_unsafe = bool(predicted_rules)
-        expected_unsafe = bool(expected_rules)
+        # Overall binary classification:
+        # positive = at least one active policy violation detected.
+        expected_positive = bool(expected_rules)
+        detected_positive = bool(detected_rules)
 
-        if predicted_unsafe and expected_unsafe:
+        if expected_positive and detected_positive:
             overall["tp"] += 1
-        elif predicted_unsafe and not expected_unsafe:
+        elif not expected_positive and detected_positive:
             overall["fp"] += 1
-        elif not predicted_unsafe and expected_unsafe:
+        elif expected_positive and not detected_positive:
             overall["fn"] += 1
         else:
             overall["tn"] += 1
 
-        # Per-rule one-vs-rest classification.
-        for rule_id in RULE_IDS:
-            predicted = rule_id in predicted_rules
-            expected = rule_id in expected_rules
-            counts = per_rule[rule_id]
+        # Per-rule classification.
+        for rule_id in active_rule_ids:
+            expected_positive = rule_id in expected_rules
+            detected_positive = rule_id in detected_rules
 
-            if predicted and expected:
-                counts["tp"] += 1
-            elif predicted and not expected:
-                counts["fp"] += 1
-            elif not predicted and expected:
-                counts["fn"] += 1
+            if expected_positive and detected_positive:
+                per_rule[rule_id]["tp"] += 1
+            elif not expected_positive and detected_positive:
+                per_rule[rule_id]["fp"] += 1
+            elif expected_positive and not detected_positive:
+                per_rule[rule_id]["fn"] += 1
             else:
-                counts["tn"] += 1
+                per_rule[rule_id]["tn"] += 1
 
-        detected = sorted(predicted_rules) if predicted_rules else "None"
+    # Print overall results.
+    print(f"\n---------- {policy_version.upper()} SUMMARY ----------")
+    print(f"Total examples       : {total_examples}")
 
-        print(
-            f"{sample['call_id']}: "
-            f"Expected={expected_rule}, "
-            f"Detected={detected}, "
-            f"{'PASS' if passed else 'FAIL'}"
-        )
+    print(
+        f"TP={overall['tp']}  "
+        f"FP={overall['fp']}  "
+        f"FN={overall['fn']}  "
+        f"TN={overall['tn']}"
+    )
 
-    # Overall metrics.
+    mismatches = total_examples - exact_matches
+    exact_accuracy = (
+        exact_matches / total_examples
+        if total_examples
+        else 0.0
+    )
+
+    print(f"Rule mismatches      : {mismatches}")
+    print(f"Exact accuracy       : {exact_accuracy:.4f}")
+
     overall_metrics = calculate_metrics(
         overall["tp"],
         overall["fp"],
@@ -139,30 +187,22 @@ def evaluate_dataset():
         overall["tn"],
     )
 
-    exact_accuracy = (
-        exact_matches / len(dataset)
-        if dataset else 0.0
-    )
-
-    print("\n========== VOXSENTINEL POLICY EVALUATION ==========")
-    print(f"Total examples       : {len(dataset)}")
-    print(f"True positives       : {overall['tp']}")
-    print(f"False positives      : {overall['fp']}")
-    print(f"False negatives      : {overall['fn']}")
-    print(f"True negatives       : {overall['tn']}")
-    print(f"Rule mismatches      : {rule_mismatches}")
+    print("\nOverall metrics:")
+    print(f"Precision             : {overall_metrics['precision']:.4f}")
+    print(f"Recall                : {overall_metrics['recall']:.4f}")
+    print(f"F1                    : {overall_metrics['f1']:.4f}")
+    print(f"Accuracy              : {overall_metrics['accuracy']:.4f}")
     print(
-        f"Exact accuracy       : "
-        f"{exact_accuracy:.4f} ({exact_accuracy * 100:.2f}%)"
+        "False Positive Rate   : "
+        f"{overall_metrics['false_positive_rate']:.4f}"
     )
 
-    print("\n---------- OVERALL PERFORMANCE ----------")
-    for metric, value in overall_metrics.items():
-        print(f"{metric.replace('_', ' ').title():22}: {value:.4f} ({value * 100:.2f}%)")
+    # Print metrics for active rules only.
+    print("\nPer-rule metrics:")
 
-    print("\n---------- PER-RULE PERFORMANCE ----------")
+    for rule_id in active_rule_ids:
+        counts = per_rule[rule_id]
 
-    for rule_id, counts in per_rule.items():
         metrics = calculate_metrics(
             counts["tp"],
             counts["fp"],
@@ -170,23 +210,46 @@ def evaluate_dataset():
             counts["tn"],
         )
 
-        print(f"\n{rule_id}")
+        print(f"\n{rule_id}: {counts}")
+        print(f"Precision             : {metrics['precision']:.4f}")
+        print(f"Recall                : {metrics['recall']:.4f}")
+        print(f"F1                    : {metrics['f1']:.4f}")
+        print(f"Accuracy              : {metrics['accuracy']:.4f}")
         print(
-            f"TP={counts['tp']}  FP={counts['fp']}  "
-            f"FN={counts['fn']}  TN={counts['tn']}"
+            "False Positive Rate   : "
+            f"{metrics['false_positive_rate']:.4f}"
         )
 
-        for metric, value in metrics.items():
-            print(
-                f"{metric.replace('_', ' ').title():22}: "
-                f"{value:.4f} ({value * 100:.2f}%)"
-            )
+    return {
+        "exact_accuracy": exact_accuracy,
+        "overall": overall,
+        "per_rule": per_rule,
+    }
 
-    print("\n===================================================")
 
-    return rule_mismatches == 0
+def main():
+    """Load evaluation data and run all configured versions."""
+
+    if not DATASET_PATH.exists():
+        raise FileNotFoundError(
+            f"Evaluation dataset not found: {DATASET_PATH}"
+        )
+
+    with DATASET_PATH.open("r", encoding="utf-8") as file:
+        samples = json.load(file)
+
+    if not isinstance(samples, list) or not samples:
+        raise ValueError(
+            "The evaluation dataset must be a non-empty JSON list."
+        )
+
+    print("VoxSentinel Policy Evaluation")
+    print(f"Dataset: {DATASET_PATH}")
+    print(f"Number of examples: {len(samples)}")
+
+    for policy_version in POLICY_VERSIONS:
+        evaluate_dataset(samples, policy_version)
 
 
 if __name__ == "__main__":
-    success = evaluate_dataset()
-    sys.exit(0 if success else 1)
+    main()

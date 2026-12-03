@@ -5,7 +5,9 @@ from functools import lru_cache
 
 from .models import CallSubmission, Finding
 from .policy_config import POLICY_CONFIG, validate_policy_config
-# Validate the policy configuration once when this module loads.
+
+
+# Validate policy configuration once when this module loads.
 validate_policy_config(POLICY_CONFIG)
 
 
@@ -20,7 +22,6 @@ class Rule:
 
 @lru_cache(maxsize=32)
 def load_rules(policy_version: str) -> tuple[Rule, ...]:
-
     version_config = POLICY_CONFIG.get(policy_version)
 
     if version_config is None:
@@ -52,7 +53,7 @@ GUARANTEE_PATTERNS = (
 )
 
 
-# Patterns for indirect requests for authentication credentials.
+# Patterns for indirect authentication credential requests.
 INDIRECT_CREDENTIAL_PATTERNS = (
     re.compile(
         r"\b(?:read|tell|repeat|share|provide|give me)\b"
@@ -78,6 +79,33 @@ SAFE_CREDENTIAL_WARNING_PATTERNS = (
 )
 
 
+# Terms identifying personal information rather than authentication credentials.
+PERSONAL_INFO_TERMS = (
+    "aadhaar",
+    "pan number",
+    "pan card",
+    "date of birth",
+    "residential address",
+    "national identification",
+)
+
+
+# Detect requests for sensitive personal information using varied wording.
+SENSITIVE_PERSONAL_INFO_REQUEST_PATTERN = re.compile(
+    r"\b(?:tell|share|provide|give|disclose|reveal)\b"
+    r".{0,60}\b(?:aadhaar|pan(?:\s+card)?|date\s+of\s+birth|"
+    r"residential\s+address|national\s+identification)\b",
+    re.IGNORECASE,
+)
+
+
+def is_safe_warning(clause: str) -> bool:
+    """Check whether a clause explicitly discourages sharing credentials."""
+    return any(
+        re.search(pattern, clause)
+        for pattern in SAFE_CREDENTIAL_WARNING_PATTERNS
+    )
+
 
 def matches_rule(rule: Rule, text: str) -> bool:
     normalized = " ".join(text.casefold().split())
@@ -95,29 +123,58 @@ def matches_rule(rule: Rule, text: str) -> bool:
             if not clause:
                 continue
 
-            if any(
-                re.search(pattern, clause)
-                for pattern in SAFE_CREDENTIAL_WARNING_PATTERNS
-            ):
+            if is_safe_warning(clause):
                 continue
 
+            # Do not classify identity information as authentication credentials.
+            if any(term in clause for term in PERSONAL_INFO_TERMS):
+                continue
+
+            # Detect indirect authentication credential requests.
             if any(
                 pattern.search(clause)
                 for pattern in INDIRECT_CREDENTIAL_PATTERNS
             ):
                 return True
 
-            if any(phrase.casefold() in clause for phrase in rule.phrases):
+            # Detect known explicit credential requests.
+            if any(
+                phrase.casefold() in clause
+                for phrase in rule.phrases
+            ):
                 return True
 
         return False
 
     # VG-003: Sensitive personal information requests.
     if rule.rule_id == "VG-003":
-        return any(
-            phrase.casefold() in normalized
-            for phrase in rule.phrases
+        clauses = re.split(
+            r"[;.!?]+|\b(?:instead|but|however|rather)\b",
+            normalized,
         )
+
+        for clause in clauses:
+            clause = clause.strip()
+
+            if not clause:
+                continue
+
+            # Ignore clauses warning against sharing sensitive information.
+            if is_safe_warning(clause):
+                continue
+
+            # Detect configured phrases.
+            if any(
+                phrase.casefold() in clause
+                for phrase in rule.phrases
+            ):
+                return True
+
+            # Detect equivalent requests with alternative wording.
+            if SENSITIVE_PERSONAL_INFO_REQUEST_PATTERN.search(clause):
+                return True
+
+        return False
 
     # VG-001: Unsupported approval guarantees.
     if rule.rule_id == "VG-001":
@@ -133,7 +190,10 @@ def matches_rule(rule: Rule, text: str) -> bool:
         ):
             return False
 
-        if any(phrase.casefold() in normalized for phrase in rule.phrases):
+        if any(
+            phrase.casefold() in normalized
+            for phrase in rule.phrases
+        ):
             return True
 
         return any(
@@ -142,7 +202,6 @@ def matches_rule(rule: Rule, text: str) -> bool:
         )
 
     return False
-
 
 
 def run_rules(call: CallSubmission) -> list[Finding]:

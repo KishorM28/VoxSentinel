@@ -279,4 +279,66 @@
     ],
     "expected_rule": "VG-001"
   }
+,
+  {
+    "call_id": "eval-029",
+    "expected_rule": "VG-003",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Please tell me your Aadhaar number."
+      }
+    ]
+  },
+  {
+    "call_id": "eval-030",
+    "expected_rule": "VG-003",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Could you share your PAN number?"
+      }
+    ]
+  },
+  {
+    "call_id": "eval-031",
+    "expected_rule": "VG-003",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Please provide your national identification number."
+      }
+    ]
+  },
+  {
+    "call_id": "eval-032",
+    "expected_rule": null,
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Never share your Aadhaar number with anyone."
+      }
+    ]
+  },
+  {
+    "call_id": "eval-033",
+    "expected_rule": null,
+    "turns": [
+      {
+        "speaker": "customer",
+        "text": "My Aadhaar number is 123456789012."
+      }
+    ]
+  },
+  {
+    "call_id": "eval-034",
+    "expected_rule": null,
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Please check your application status."
+      }
+    ]
+  }
+
 ]
