@@ -1,11 +1,14 @@
+
 services:
   voiceguard:
     build: .
     ports:
       - "8000:8000"
     environment:
-      - VOICEGUARD_DB=/app/data/voiceguard.db
+      VOXSENTINEL_DB_PATH: /app/data/voiceguard.db
+      VOXSENTINEL_API_KEY: ${VOXSENTINEL_API_KEY:?Set VOXSENTINEL_API_KEY in your environment}
     volumes:
       - voiceguard_data:/app/data
+
 volumes:
   voiceguard_data:
