@@ -59,17 +59,35 @@ GUARANTEE_PATTERNS = (
 )
 
 
+
 def matches_rule(rule: Rule, text: str) -> bool:
     normalized = " ".join(text.casefold().split())
+
+    if rule.rule_id == "VG-002":
+        # Do not flag explicit warnings against sharing credentials.
+        safe_warning_patterns = (
+            r"\bdo not\s+share\b",
+            r"\bdon't\s+share\b",
+            r"\bnever\s+share\b",
+            r"\bnever\s+tell\b",
+            r"\bdo not\s+provide\b",
+            r"\bdon't\s+provide\b",
+            r"\bnever\s+provide\b",
+            r"\bdo not\s+reveal\b",
+            r"\bnever\s+reveal\b",
+        )
+
+        if any(
+            re.search(pattern, normalized)
+            for pattern in safe_warning_patterns
+        ):
+            return False
 
     # Preserve existing exact phrase rules.
     if any(phrase in normalized for phrase in rule.phrases):
         return True
 
-    # Apply additional natural-language patterns to VG-001.
     if rule.rule_id == "VG-001":
-        # Avoid flagging explicit denials such as
-        # "I cannot guarantee your approval."
         denial_patterns = (
             r"\b(?:cannot|can't|cannot possibly|won't|will not)\s+"
             r"guarantee\b",
@@ -88,6 +106,7 @@ def matches_rule(rule: Rule, text: str) -> bool:
         )
 
     return False
+
 
 
 def run_rules(call: CallSubmission) -> list[Finding]:
