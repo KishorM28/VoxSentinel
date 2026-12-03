@@ -1,16 +1,42 @@
-from fastapi import FastAPI, HTTPException
+
+import os
+import hmac
+
+from fastapi import FastAPI, HTTPException, Depends, Header
+
 from .engine import AuditEngine
 from .models import CallSubmission, AuditResult
 from .store import AuditStore, DuplicateCallConflict
 
 
 app = FastAPI(
-    title="VoiceGuard",
+    title="VoxSentinel",
     description="Auditable safety and policy checks for AI voice-agent transcripts.",
-    version="0.1.0",
+    version="0.2.0",
 )
+
 engine = AuditEngine()
 store = AuditStore()
+
+
+def require_api_key(
+    api_key: str | None = Header(default=None, alias="X-API-Key")
+):
+    expected_key = os.getenv("VOXSENTINEL_API_KEY")
+
+    # Fail closed if the server has not been configured.
+    if not expected_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Authentication is not configured",
+        )
+
+    # Reject missing or invalid client credentials.
+    if not api_key or not hmac.compare_digest(api_key, expected_key):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing API key",
+        )
 
 
 @app.get("/health")
@@ -18,18 +44,29 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/v1/audits", response_model=AuditResult)
+@app.post(
+    "/v1/audits",
+    response_model=AuditResult,
+    dependencies=[Depends(require_api_key)],
+)
 def create_audit(call: CallSubmission):
     result = engine.evaluate(call)
+
     try:
         return store.save_or_get(result, call.model_dump(mode="json"))
     except DuplicateCallConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@app.get("/v1/audits/{call_id}", response_model=AuditResult)
+@app.get(
+    "/v1/audits/{call_id}",
+    response_model=AuditResult,
+    dependencies=[Depends(require_api_key)],
+)
 def get_audit(call_id: str):
     result = store.get(call_id)
+
     if result is None:
         raise HTTPException(status_code=404, detail="Audit not found")
+
     return result

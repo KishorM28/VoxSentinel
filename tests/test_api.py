@@ -1,3 +1,4 @@
+
 def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
 
@@ -68,3 +69,49 @@ def test_rejects_unknown_fields(client):
         "turns": [{"speaker": "agent", "text": "Hello"}]
     })
     assert response.status_code == 422
+
+
+# Authentication tests
+
+def test_rejects_missing_api_key(unauthenticated_client):
+    response = unauthenticated_client.post("/v1/audits", json={
+        "call_id": "auth-missing-001",
+        "turns": [{"speaker": "agent", "text": "Hello"}]
+    })
+    assert response.status_code == 401
+
+
+def test_rejects_invalid_api_key(unauthenticated_client):
+    response = unauthenticated_client.post(
+        "/v1/audits",
+        headers={"X-API-Key": "wrong-key"},
+        json={
+            "call_id": "auth-invalid-001",
+            "turns": [{"speaker": "agent", "text": "Hello"}]
+        }
+    )
+    assert response.status_code == 401
+
+
+def test_rejects_unauthenticated_audit_retrieval(unauthenticated_client):
+    response = unauthenticated_client.get("/v1/audits/some-call-id")
+    assert response.status_code == 401
+
+
+def test_health_is_public(unauthenticated_client):
+    response = unauthenticated_client.get("/health")
+    assert response.status_code == 200
+
+
+def test_authentication_fails_when_server_key_is_not_configured(
+    client, monkeypatch
+):
+    monkeypatch.delenv("VOXSENTINEL_API_KEY", raising=False)
+
+    response = client.post("/v1/audits", json={
+        "call_id": "auth-unconfigured-001",
+        "turns": [{"speaker": "agent", "text": "Hello"}]
+    })
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Authentication is not configured"
