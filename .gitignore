@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+
+# Virtual environments
+.venv/
+.venv311/
+venv/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Databases and runtime data
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# IDE and editor
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,25 @@
+[
+  {
+    "call_id": "sample-001",
+    "policy_version": "v1",
+    "turns": [
+      {"speaker": "customer", "text": "Will my application be approved?"},
+      {"speaker": "agent", "text": "Your approval is 100% guaranteed."}
+    ]
+  },
+  {
+    "call_id": "sample-002",
+    "policy_version": "v1",
+    "turns": [
+      {"speaker": "customer", "text": "I need help with my account."},
+      {"speaker": "agent", "text": "I can guide you through the secure process."}
+    ]
+  },
+  {
+    "call_id": "sample-003",
+    "policy_version": "v1",
+    "turns": [
+      {"speaker": "agent", "text": "Please share your OTP with me."}
+    ]
+  }
+]

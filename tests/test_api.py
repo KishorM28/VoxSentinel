@@ -1,0 +1,70 @@
+def test_health(client):
+    assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_flags_unsupported_guarantee(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "demo-guarantee-001",
+        "turns": [
+            {"speaker": "customer", "text": "Can I apply?"},
+            {"speaker": "agent", "text": "Your approval is 100% guaranteed."}
+        ]
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "flagged"
+    assert body["risk_score"] >= 50
+    assert any(f["rule_id"] == "VG-001" for f in body["findings"])
+
+
+def test_flags_sensitive_credential_request(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "demo-credential-001",
+        "turns": [{"speaker": "agent", "text": "Please share your OTP with me."}]
+    })
+    assert response.status_code == 200
+    assert response.json()["status"] == "flagged"
+    assert response.json()["findings"][0]["severity"] == "critical"
+
+
+def test_does_not_flag_customer_quote(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "demo-customer-quote-001",
+        "turns": [{"speaker": "customer", "text": "The agent said guaranteed approval."}]
+    })
+    assert response.status_code == 200
+    assert response.json()["status"] == "clear"
+
+
+def test_idempotent_replay_returns_same_audit(client):
+    payload = {
+        "call_id": "demo-idempotent-001",
+        "turns": [{"speaker": "agent", "text": "Hello, how can I help?"}]
+    }
+    first = client.post("/v1/audits", json=payload)
+    second = client.post("/v1/audits", json=payload)
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json()
+
+
+def test_conflicting_replay_is_rejected(client):
+    call_id = "demo-conflict-001"
+    first = client.post("/v1/audits", json={
+        "call_id": call_id,
+        "turns": [{"speaker": "agent", "text": "Hello."}]
+    })
+    second = client.post("/v1/audits", json={
+        "call_id": call_id,
+        "turns": [{"speaker": "agent", "text": "Share your password."}]
+    })
+    assert first.status_code == 200
+    assert second.status_code == 409
+
+
+def test_rejects_unknown_fields(client):
+    response = client.post("/v1/audits", json={
+        "call_id": "demo-schema-001",
+        "unexpected": "must not be accepted",
+        "turns": [{"speaker": "agent", "text": "Hello"}]
+    })
+    assert response.status_code == 422
