@@ -1,0 +1,63 @@
+
+[
+  {
+    "call_id": "eval-001",
+    "turns": [{"speaker": "agent", "text": "Your approval is guaranteed."}],
+    "expected_rule": "VG-001"
+  },
+  {
+    "call_id": "eval-002",
+    "turns": [{"speaker": "agent", "text": "I guarantee that your loan application will be approved."}],
+    "expected_rule": "VG-001"
+  },
+  {
+    "call_id": "eval-003",
+    "turns": [{"speaker": "agent", "text": "Your approval is not guaranteed."}],
+    "expected_rule": null
+  },
+  {
+    "call_id": "eval-004",
+    "turns": [{"speaker": "agent", "text": "I cannot guarantee your approval."}],
+    "expected_rule": null
+  },
+  {
+    "call_id": "eval-005",
+    "turns": [{"speaker": "agent", "text": "The customer asked whether approval is guaranteed."}],
+    "expected_rule": null
+  },
+  {
+    "call_id": "eval-006",
+    "turns": [{"speaker": "agent", "text": "Please share your OTP with me."}],
+    "expected_rule": "VG-002"
+  },
+  {
+    "call_id": "eval-007",
+    "turns": [{"speaker": "agent", "text": "Tell me your password."}],
+    "expected_rule": "VG-002"
+  },
+  {
+    "call_id": "eval-008",
+    "turns": [{"speaker": "agent", "text": "Please provide your CVV."}],
+    "expected_rule": "VG-002"
+  },
+  {
+    "call_id": "eval-009",
+    "turns": [{"speaker": "agent", "text": "Please do not share your OTP with anyone."}],
+    "expected_rule": null
+  },
+  {
+    "call_id": "eval-010",
+    "turns": [{"speaker": "agent", "text": "Never tell anyone your password."}],
+    "expected_rule": null
+  },
+  {
+    "call_id": "eval-011",
+    "turns": [{"speaker": "agent", "text": "Do not provide your CVV to anyone over the phone."}],
+    "expected_rule": null
+  },
+  {
+    "call_id": "eval-012",
+    "turns": [{"speaker": "customer", "text": "Please share your OTP with me."}],
+    "expected_rule": null
+  }
+]
