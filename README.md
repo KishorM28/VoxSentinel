@@ -381,41 +381,39 @@ The latest full test result is recorded separately from earlier fresh-environmen
 
 ## 9. Performance Benchmarks
 
-Benchmarks were conducted locally on a Windows development machine using Python 3.11, the audit engine, and SQLite persistence.
+Benchmarks were conducted locally on a Windows development machine using Python 3.11, the audit engine, and SQLite persistence. Results are synthetic and may vary with system load.
 
 ### Sequential Benchmark
 
-Recorded workload: 1,000 audit calls.
+Recorded workload: 1,000 audit calls; average of three runs.
 
-| Metric | Recorded Result |
+| Metric | Average Recorded Result |
 |---|---:|
-| Throughput | 1,130.14 calls/sec |
-| Average latency | 0.866 ms |
-| Median latency | 0.788 ms |
-| P95 latency | 1.116 ms |
-| P99 latency | 1.718 ms |
-| Stored records | 1,000/1,000 |
+| Throughput | 980.53 calls/sec |
+| Average latency | 0.990 ms |
+| Median latency | 0.871 ms |
+| P95 latency | 1.477 ms |
+| P99 latency | 2.175 ms |
+| Stored records | 1,000/1,000 per run |
 
 ### Concurrent Benchmark
 
 Three runs per worker configuration, with 1,000 calls per run.
 
-| Worker Threads | Average Throughput |
-|---|---:|
-| 5 | 980.30 calls/sec |
-| 10 | 813.30 calls/sec |
-| 20 | 646.40 calls/sec |
+| Worker Threads | Average Throughput | Average P95 | Worst P99 |
+|---|---:|---:|---:|
+| 5 | 812.77 calls/sec | 1.76 ms | 158.71 ms |
+| 10 | 764.82 calls/sec | 1.71 ms | 326.15 ms |
+| 20 | 553.59 calls/sec | 20.47 ms | 1,283.28 ms |
 
-All 9,000 concurrent benchmark records were stored successfully in the recorded benchmark runs.
+All 9,000 concurrent benchmark records were stored successfully in the latest controlled run.
 
 **Benchmark limitations:**
 
 - These are local synthetic measurements, not production network measurements.
 - Concurrent task latency excludes executor queue-wait time.
-- Increasing worker counts increased tail latency, indicating SQLite write contention.
-- These results do not prove production capacity at 100,000 calls per day.
-
----
+- Increasing worker counts reduced throughput and increased tail latency, indicating SQLite write contention.
+- Production suitability at 100,000 calls per day requires representative peak-load testing and potentially managed relational storage or a durable queue.
 
 ## 10. Scalability Design for 100,000 Calls per Day
 
