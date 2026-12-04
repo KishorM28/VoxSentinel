@@ -312,7 +312,7 @@ The semantic evaluator is an extension interface. No external LLM is enabled by 
 Run:
 
 ```powershell
-python benchmarks/evaluate_policies.py
+python -m benchmarks.evaluate_policies
 ```
 
 The primary dataset contains 46 curated examples, including positive, negative, and adversarial cases.
@@ -322,7 +322,7 @@ The primary dataset contains 46 curated examples, including positive, negative, 
 Run:
 
 ```powershell
-python benchmarks/evaluate_policies.py --dataset sample_data/heldout_adversarial.json
+python -m benchmarks.evaluate_policies --dataset sample_data/heldout_adversarial.json
 ```
 
 The held-out dataset contains 24 additional curated examples intended to evaluate behavior on cases separate from the primary evaluation dataset.

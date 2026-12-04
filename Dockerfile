@@ -1,5 +1,5 @@
 
-FROM python:3.11.11-slim
+FROM python:3.11.11-slim@sha256:081075da77b2b55c23c088251026fb69a7b2bf92471e491ff5fd75c192fd38e5
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -16,10 +16,9 @@ COPY . .
 
 # Run validation during image build
 RUN python -m pytest -q \
-    && python benchmarks/evaluate_policies.py \
-    && python benchmarks/evaluate_policies.py \
+    && python -m benchmarks.evaluate_policies \
+    && python -m benchmarks.evaluate_policies \
        --dataset sample_data/heldout_adversarial.json
-
 # Create a non-root runtime user
 RUN mkdir -p /app/data \
     && useradd --system --uid 10001 appuser \
