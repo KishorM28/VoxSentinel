@@ -451,7 +451,7 @@ SQLite is currently a lightweight prototype persistence layer, not a validated p
 - SQLite has not been validated for production workloads of 100,000 calls per day.
 - Streaming ingestion and a production monitoring dashboard are not implemented.
 - Evaluation datasets are curated and cannot replace independent real-world testing.
-- Docker configuration is provided, but Docker image building and execution have not been verified in the development environment.
+- Docker image building and runtime execution were verified locally. API health, authentication, audit submission, idempotent replay, conflicting replay rejection, policy detection, and data persistence after container restart were tested.
 - Dependency versions are pinned, but the lockfile does not provide cryptographic package hashes.
 
 ---
@@ -480,7 +480,7 @@ The Compose configuration:
 - Uses a persistent named volume for SQLite data.
 - Includes a health check for the application.
 
-**Important:** Docker execution must be verified in an environment with Docker installed before treating the container workflow as validated.
+**Verification:** The Docker image was built successfully, and the Docker Compose deployment was tested locally, including API health checks and persistent storage across container restarts.
 
 ---
 
