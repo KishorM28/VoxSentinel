@@ -1,12 +1,12 @@
-# VoxSentinel — AI-Powered Voice Agent Safety Monitoring
+# VoxSentinel - AI-Powered Voice Agent Safety Monitoring
 
 **Tagline:** Listen. Verify. Protect.
 
-**Challenge:** Yubi Engineering Campus Challenge — Problem 4: AI Voice Agent Safety & Invariant Verification
+**Challenge:** Yubi Engineering Campus Challenge - Problem 4: AI Voice Agent Safety & Invariant Verification
 
 VoxSentinel is an auditable safety-monitoring framework for AI voice-agent conversations. It evaluates conversation turns against configurable deterministic policies, calculates transparent risk scores, redacts selected personally identifiable information (PII) from finding evidence, and persists audit results.
 
-The framework focuses on deterministic evaluation, policy versioning, secure API access, idempotent persistence, and concurrency-aware processing.
+The framework prioritizes deterministic evaluation, policy versioning, secure API access, idempotent persistence, reproducible execution, and concurrency-aware processing.
 
 > **Note:** The included policies are illustrative demonstration policies, not Yubi's official policies.
 
@@ -14,16 +14,16 @@ The framework focuses on deterministic evaluation, policy versioning, secure API
 
 ## 1. Architecture
 
-VoxSentinel is organized into the following components:
+VoxSentinel consists of the following components:
 
-1. **API Layer:** FastAPI accepts audit requests and validates them using Pydantic schemas.
+1. **API Layer:** FastAPI accepts audit requests and validates them using strict Pydantic schemas.
 2. **Authentication:** Protected endpoints require an API key through the `X-API-Key` header.
 3. **Policy Engine:** Evaluates agent turns against versioned deterministic policies.
-4. **Audit Engine:** Aggregates findings, redacts supported PII patterns, records evaluators, and calculates risk scores.
-5. **Persistence Layer:** SQLite stores audit results using unique call IDs and canonical payload SHA-256 hashes.
+4. **Audit Engine:** Aggregates findings, redacts supported PII, records evaluators, and calculates risk scores.
+5. **Persistence Layer:** SQLite stores audit results with unique call IDs and canonical payload SHA-256 hashes.
 6. **Concurrency Management:** Thread-local SQLite connections, transaction handling, WAL mode, and application-shutdown cleanup support concurrent processing.
 
-### Core invariants
+### Core Invariants
 
 - Only agent turns are evaluated by deterministic policies.
 - Invalid request payloads are rejected before evaluation.
@@ -35,89 +35,114 @@ VoxSentinel is organized into the following components:
 - Protected API endpoints fail closed when the server API key is not configured.
 - Supported PII patterns are redacted from finding evidence before it is returned or persisted.
 
+### Risk Scoring
+
+Findings contribute to a transparent severity-based risk score:
+
+| Severity | Weight |
+|---|---:|
+| Low | 10 |
+| Medium | 25 |
+| High | 50 |
+| Critical | 80 |
+
+The aggregate risk score is capped at 100.
+
+---
+
 ## 2. Project Structure
 
 ```text
 VoxSentinel/
-├── src/
-│   └── voiceguard/
-│       ├── main.py
-│       ├── models.py
-│       ├── policies.py
-│       ├── policy_config.py
-│       ├── semantic.py
-│       ├── engine.py
-│       ├── pii.py
-│       └── store.py
-├── tests/
-│   ├── conftest.py
-│   ├── test_api.py
-│   ├── test_policies.py
-│   ├── test_concurrency.py
-│   └── test_evaluator.py
-├── benchmarks/
-│   ├── benchmark.py
-│   ├── concurrent_benchmark.py
-│   └── evaluate_policies.py
-├── sample_data/
-│   ├── policy_eval.json
-│   └── heldout_adversarial.json
-├── requirements.txt
-├── requirements-lock.txt
-├── Dockerfile
-├── docker-compose.yml
-├── .dockerignore
-├── setup-and-run.ps1
-├── run.bat
-├── README.md
-└── SUBMISSION.md
+|-- src/
+|   `-- voiceguard/
+|       |-- __init__.py
+|       |-- main.py
+|       |-- models.py
+|       |-- policies.py
+|       |-- policy_config.py
+|       |-- semantic.py
+|       |-- engine.py
+|       |-- pii.py
+|       `-- store.py
+|-- tests/
+|   |-- conftest.py
+|   |-- test_api.py
+|   |-- test_policies.py
+|   |-- test_concurrency.py
+|   `-- test_evaluator.py
+|-- benchmarks/
+|   |-- benchmark.py
+|   |-- concurrent_benchmark.py
+|   `-- evaluate_policies.py
+|-- sample_data/
+|   |-- policy_eval.json
+|   `-- heldout_adversarial.json
+|-- requirements.txt
+|-- requirements-lock.txt
+|-- setup-and-run.ps1
+|-- Dockerfile
+|-- docker-compose.yml
+|-- .dockerignore
+|-- README.md
+`-- SUBMISSION.md
 ```
 
-## 3. Requirements
+---
 
-- Python 3.11
-- Windows PowerShell for the automated setup script
-- Git for cloning the repository
+## 3. Technology Stack
 
-Docker is optional. The Docker configuration is provided separately.
+| Component | Technology |
+|---|---|
+| Programming Language | Python 3.11 |
+| Backend Framework | FastAPI |
+| Data Validation | Pydantic |
+| Database | SQLite |
+| Testing | Pytest |
+| API Testing | HTTPX |
+| Server | Uvicorn |
+| Dependency Management | Pinned requirements and lockfile |
+| Containerization | Docker and Docker Compose |
+
+---
 
 ## 4. Quick Start
 
+### Requirements
+
+- Python 3.11
+- Windows PowerShell for the automated setup script
+- Internet connection for initial dependency installation
+
 ### Clone the repository
 
-```bash
+```powershell
 git clone https://github.com/KishorM28/VoxSentinel.git
 cd VoxSentinel
 ```
 
-### Windows PowerShell — automated setup
-
-The recommended Windows workflow is described in Section 5.
-
-### Manual environment setup
-
-Create a virtual environment:
+### Create a virtual environment (manual setup)
 
 ```powershell
-python -m venv .venv
+py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-On macOS/Linux:
+### Install dependencies
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
+For the complete pinned dependency snapshot:
+
+```powershell
+python -m pip install -r requirements-lock.txt
 ```
 
-Install the complete pinned dependency snapshot:
+Verify dependency consistency:
 
-```bash
-python -m pip install -r requirements-lock.txt
+```powershell
 python -m pip check
 ```
 
-Configure API authentication.
+### Configure API authentication
 
 Windows PowerShell:
 
@@ -125,120 +150,147 @@ Windows PowerShell:
 $env:VOXSENTINEL_API_KEY = "your-local-secret-key"
 ```
 
-macOS/Linux:
-
-```bash
-export VOXSENTINEL_API_KEY="your-local-secret-key"
-```
-
 Do not commit API keys or production secrets to the repository.
 
-Start the API:
+### Start the API manually
 
-```bash
+```powershell
 python -m uvicorn src.voiceguard.main:app --host 127.0.0.1 --port 8000
 ```
 
 The API is available at:
 
-- API: `http://127.0.0.1:8000`
-- Swagger documentation: `http://127.0.0.1:8000/docs`
-- Health check: `http://127.0.0.1:8000/health`
+- API: http://127.0.0.1:8000
+- Swagger documentation: http://127.0.0.1:8000/docs
+- Health check: http://127.0.0.1:8000/health
+
+---
 
 ## 5. One-Command Execution
 
-On Windows PowerShell, from the repository root, run:
+VoxSentinel provides an automated Windows PowerShell setup and execution script.
+
+After cloning the repository, execute:
 
 ```powershell
 .\setup-and-run.ps1
 ```
 
-The setup script:
+The script:
 
-1. Checks that Python 3.11 is available.
+1. Checks Python 3.11 availability.
 2. Creates or reuses the project virtual environment.
-3. Installs the pinned dependencies from `requirements-lock.txt`.
-4. Checks dependency consistency using `pip check`.
-5. Runs the automated test suite.
-6. Evaluates the primary policy dataset.
-7. Evaluates the held-out adversarial dataset.
-8. Starts the FastAPI application on an available local port.
+3. Installs the pinned dependency snapshot.
+4. Runs `pip check` to validate dependency consistency.
+5. Executes the automated test suite.
+6. Runs the primary policy evaluation.
+7. Runs the held-out adversarial evaluation.
+8. Starts the FastAPI application.
 
-If `VOXSENTINEL_API_KEY` is not configured, the script supplies a local development key for local testing. This key must not be used in production.
+The application binds to localhost and attempts to use an available port in the configured range.
 
-The script displays the API URL and Swagger documentation URL when the server starts. It binds the development server to localhost.
+If no API key is configured, the script provides a development-only local key. For other environments, configure `VOXSENTINEL_API_KEY` explicitly.
 
-**Execution note:** The setup script automates environment preparation and execution. Dependency installation on a fresh machine requires package downloads, so execution time depends on network speed and machine configuration. A cold-start execution time below three minutes has not been independently established.
+**Note:** The script performs initial environment setup and validation before starting the API. Docker execution is a separate deployment option.
 
-## 6. Example API Usage
+---
 
-### Health check
+## 6. API Usage
 
-```bash
-curl http://127.0.0.1:8000/health
+### Health Check
+
+```http
+GET /health
 ```
 
-### Submit an audit
+Example:
 
-```bash
-curl -X POST http://127.0.0.1:8000/v1/audits \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: your-local-secret-key" \
-  -d '{
-    "call_id": "call-1001",
-    "turns": [
-      {
-        "speaker": "agent",
-        "text": "I guarantee your loan approval."
-      }
-    ]
-  }'
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/health
 ```
 
-Example response:
+### Submit an Audit
+
+```http
+POST /v1/audits
+```
+
+Required header:
+
+```text
+X-API-Key: your-local-secret-key
+```
+
+Example request:
 
 ```json
 {
   "call_id": "call-1001",
-  "status": "flagged",
-  "risk_score": 50,
-  "findings": [
+  "turns": [
     {
-      "rule_id": "VG-001",
-      "category": "unsupported_guarantee",
-      "severity": "high",
-      "description": "Agent appears to make an absolute guarantee or promise.",
-      "evidence": "I guarantee your loan approval.",
-      "turn_index": 0,
-      "source": "deterministic"
+      "speaker": "agent",
+      "text": "I guarantee your loan approval."
     }
-  ],
-  "policy_version": "v1",
-  "evaluated_by": ["deterministic_rules"]
+  ]
 }
 ```
 
-### Retrieve an audit
+Example PowerShell request:
 
-```bash
-curl http://127.0.0.1:8000/v1/audits/call-1001 \
-  -H "X-API-Key: your-local-secret-key"
+```powershell
+$headers = @{
+    "X-API-Key" = $env:VOXSENTINEL_API_KEY
+}
+
+$body = @{
+    call_id = "call-1001"
+    turns = @(
+        @{
+            speaker = "agent"
+            text = "I guarantee your loan approval."
+        }
+    )
+} | ConvertTo-Json -Depth 5
+
+Invoke-RestMethod `
+    -Uri "http://127.0.0.1:8000/v1/audits" `
+    -Method Post `
+    -Headers $headers `
+    -ContentType "application/json" `
+    -Body $body
 ```
 
-### API response behavior
+### Retrieve an Audit
 
-| Status code | Meaning |
+```http
+GET /v1/audits/{call_id}
+```
+
+Example:
+
+```powershell
+Invoke-RestMethod `
+    -Uri "http://127.0.0.1:8000/v1/audits/call-1001" `
+    -Headers $headers
+```
+
+### API Response Behavior
+
+| Status Code | Meaning |
 |---|---|
-| 200 | Successful health check or audit retrieval |
+| 200 | Successful health check, audit submission, or retrieval |
 | 401 | Missing or invalid API key |
 | 409 | Existing call ID submitted with a different payload |
+| 422 | Invalid request payload |
 | 503 | Server API key is not configured |
 
-The health endpoint is available without API-key authentication. Audit submission and retrieval are protected.
+The Swagger interface is available at `/docs`.
+
+---
 
 ## 7. Policy Evaluation
 
-The demonstration policy engine supports three rules across two policy versions.
+The demonstration policy engine supports two policy versions.
 
 | Rule | Description |
 |---|---|
@@ -246,92 +298,96 @@ The demonstration policy engine supports three rules across two policy versions.
 | VG-002 | Detects requests for sensitive credentials such as OTPs, passwords, and CVVs |
 | VG-003 | Detects requests for selected personal identification information |
 
-Policy versions:
+### Policy Versions
 
 - **V1:** VG-001 and VG-002.
 - **V2:** VG-001, VG-002, and VG-003.
 
 Policy configurations are validated before use. The engine uses configurable phrases and contextual pattern checks to reduce false positives.
 
-Only agent turns are evaluated by deterministic policies. Customer-reported or quoted requests are considered in the contextual checks to reduce incorrect attribution.
-
 The semantic evaluator is an extension interface. No external LLM is enabled by default.
 
-### Run the primary evaluation
+### Primary Evaluation Dataset
 
-```bash
+Run:
+
+```powershell
 python benchmarks/evaluate_policies.py
 ```
 
-The primary evaluation dataset, `sample_data/policy_eval.json`, contains 46 curated examples, including adversarial and negative cases.
+The primary dataset contains 46 curated examples, including positive, negative, and adversarial cases.
 
-### Primary evaluation results
+### Held-Out Adversarial Evaluation
 
-| Metric | V1 | V2 |
-|---|---:|---:|
-| Exact-match accuracy | 100% | 100% |
-| Precision | 100% | 100% |
-| Recall | 100% | 100% |
-| F1 score | 100% | 100% |
+Run:
 
-### Run the held-out adversarial evaluation
-
-```bash
+```powershell
 python benchmarks/evaluate_policies.py --dataset sample_data/heldout_adversarial.json
 ```
 
-The separate held-out synthetic dataset contains 24 additional adversarial and negative examples.
+The held-out dataset contains 24 additional curated examples intended to evaluate behavior on cases separate from the primary evaluation dataset.
 
-### Held-out evaluation results
+### Latest Recorded Evaluation Results
 
-| Metric | V1 | V2 |
+| Metric | Primary Dataset | Held-Out Dataset |
 |---|---:|---:|
-| Exact-match accuracy | 100% | 100% |
-| Precision | 100% | 100% |
-| Recall | 100% | 100% |
-| F1 score | 100% | 100% |
+| Number of examples | 46 | 24 |
+| V1 correct predictions | 46/46 | 24/24 |
+| V2 correct predictions | 46/46 | 24/24 |
+| V1 accuracy | 100% | 100% |
+| V2 accuracy | 100% | 100% |
 
-These results apply only to the included synthetic datasets. They do not establish real-world accuracy or guarantee generalization to unseen conversations.
+These results apply only to the included synthetic, curated datasets. They do not establish real-world accuracy or guarantee generalization to unseen conversations.
+
+---
 
 ## 8. Automated Testing
 
-Run the test suite:
+Run the complete test suite:
 
-```bash
+```powershell
 python -m pytest -q
 ```
 
-The latest recorded test run completed with **74 passed, 0 failed, and 1 non-blocking deprecation warning**.
+**Latest recorded result: 74 passed, 0 failed, 1 non-blocking warning.**
 
-The test suite covers:
+The tests cover:
 
 - API authentication and request validation.
 - Policy detection and false-positive scenarios.
-- Policy version selection and configuration validation.
+- Policy version selection.
 - PII redaction.
-- Idempotent requests and conflicting replays.
-- Concurrent identical and conflicting submissions.
+- Idempotent request handling.
+- Conflicting replay rejection.
+- Concurrent identical submissions.
+- Concurrent conflicting submissions.
 - Independent concurrent audit processing.
-- Risk-score and persistence invariants.
-- Evaluation dataset validation.
+- Risk-score calculation.
+- Persistence invariants.
+- Evaluator behavior and regression scenarios.
 
-### Environment verification
+### Fresh-Environment Verification
 
-The pinned dependency snapshot has been installed in a separate Python virtual environment, and `pip check` reported no broken requirements.
+Reproducibility was checked using a separate Python virtual environment:
 
-The latest 74-test run and both policy evaluations were also completed through the Windows PowerShell setup workflow.
+- Installed the pinned dependency snapshot.
+- `pip check` reported no broken requirements.
+- Automated tests passed in the fresh environment.
+- Sample policy evaluation completed successfully.
 
-The Docker image build and container execution have not been verified because Docker was unavailable in the development environment.
+The latest full test result is recorded separately from earlier fresh-environment verification.
+
+---
 
 ## 9. Performance Benchmarks
 
 Benchmarks were conducted locally on a Windows development machine using Python 3.11, the audit engine, and SQLite persistence.
 
-### Sequential benchmark
+### Sequential Benchmark
 
-**Workload:** 1,000 audit calls.
+Recorded workload: 1,000 audit calls.
 
-| Metric | Result |
+| Metric | Recorded Result |
 |---|---:|
 | Throughput | 1,130.14 calls/sec |
 | Average latency | 0.866 ms |
@@ -340,17 +396,17 @@ Benchmarks were conducted locally on a Windows development machine using Python 
 | P99 latency | 1.718 ms |
 | Stored records | 1,000/1,000 |
 
-### Concurrent benchmark
+### Concurrent Benchmark
 
 Three runs per worker configuration, with 1,000 calls per run.
 
-| Worker threads | Average throughput |
-|---:|---:|
+| Worker Threads | Average Throughput |
+|---|---:|
 | 5 | 980.30 calls/sec |
 | 10 | 813.30 calls/sec |
 | 20 | 646.40 calls/sec |
 
-All 9,000 concurrent benchmark records were stored successfully.
+All 9,000 concurrent benchmark records were stored successfully in the recorded benchmark runs.
 
 **Benchmark limitations:**
 
@@ -359,9 +415,11 @@ All 9,000 concurrent benchmark records were stored successfully.
 - Increasing worker counts increased tail latency, indicating SQLite write contention.
 - These results do not prove production capacity at 100,000 calls per day.
 
-## 10. Scale Design for 100,000 Calls/Day
+---
 
-A workload of 100,000 calls per day corresponds to approximately 1.16 calls per second on average. Actual traffic may contain significant bursts.
+## 10. Scalability Design for 100,000 Calls per Day
+
+100,000 calls per day corresponds to approximately 1.16 calls per second on average. Actual traffic may contain significant bursts.
 
 A production deployment should consider:
 
@@ -371,71 +429,110 @@ A production deployment should consider:
 4. Bounded database connection pooling and transaction management.
 5. Monitoring of queue lag, throughput, error rates, and P95/P99 latency.
 6. Load testing under burst traffic and adversarial inputs.
-7. Retention policies and operational recovery procedures.
 
 SQLite is currently a lightweight prototype persistence layer, not a validated production database for this workload.
 
+---
+
 ## 11. Security and Known Limitations
+
+### Security Measures
+
+- API-key authentication for protected endpoints.
+- Fail-closed behavior when the server API key is not configured.
+- Strict request validation.
+- Idempotency and conflicting replay protection.
+- Selected PII redaction from finding evidence.
+- Localhost binding in the development setup script.
+
+### Known Limitations
 
 - Deterministic policy detection uses configurable phrases and heuristic patterns. Unseen paraphrases and context-dependent language may cause false positives or false negatives.
 - The semantic evaluator is an interface only; no external LLM is enabled by default.
 - PII redaction covers selected patterns, including email addresses, Indian phone numbers, and labelled account numbers. It does not guarantee complete anonymization.
 - SQLite has not been validated for production workloads of 100,000 calls per day.
 - Streaming ingestion and a production monitoring dashboard are not implemented.
-- The evaluation datasets are curated synthetic examples and cannot replace independent out-of-sample testing.
+- Evaluation datasets are curated and cannot replace independent real-world testing.
 - Docker configuration is provided, but Docker image building and execution have not been verified in the development environment.
-- The dependency lockfile pins package versions but does not provide cryptographic hashes for every package artifact.
+- Dependency versions are pinned, but the lockfile does not provide cryptographic package hashes.
 
-## 12. Docker
+---
+
+## 12. Docker Deployment
 
 The repository includes a Dockerfile and Docker Compose configuration.
 
-To build and start the deployment in an environment with Docker installed:
+Configure the API key before starting:
 
-```bash
+```powershell
+$env:VOXSENTINEL_API_KEY = "your-local-secret-key"
+```
+
+Build and start:
+
+```powershell
 docker compose up --build
 ```
 
-Configure `VOXSENTINEL_API_KEY` in the environment before starting the container. The Compose configuration uses `VOXSENTINEL_DB_PATH` for the persistent SQLite database.
+The Compose configuration:
 
-Docker execution must be verified in an environment with Docker installed before treating the container workflow as validated.
+- Builds the application image.
+- Exposes the API on port 8000.
+- Configures API-key authentication.
+- Uses a persistent named volume for SQLite data.
+- Includes a health check for the application.
+
+**Important:** Docker execution must be verified in an environment with Docker installed before treating the container workflow as validated.
+
+---
 
 ## 13. Dependency Reproducibility
 
 The repository provides:
 
 - `requirements.txt`: pinned direct dependencies.
-- `requirements-lock.txt`: version-pinned dependency snapshot containing 24 packages.
+- `requirements-lock.txt`: fully version-pinned dependency snapshot containing 24 packages.
 
-Install the complete pinned dependency set using:
+Install the complete pinned dependency set:
 
-```bash
+```powershell
 python -m pip install -r requirements-lock.txt
+```
+
+Verify installed dependency consistency:
+
+```powershell
 python -m pip check
 ```
 
-The Windows setup workflow installs the pinned dependency snapshot, checks dependency consistency, runs automated tests, evaluates both sample datasets, and starts the API.
+Fresh virtual-environment installation, dependency consistency, automated tests, and sample policy evaluation have been verified on Windows.
 
-The lockfile uses exact package versions but does not include package hashes. Docker image reproducibility has not been verified.
+The dependency snapshot uses exact package versions but does not include cryptographic hashes.
+
+---
 
 ## 14. AI Assistance Audit Log
 
-**AI development assistance:** ChatGPT was used for architecture discussions, implementation guidance, code review, test-case design, debugging, and benchmark interpretation.
+**AI development assistance:** ChatGPT was used for architecture discussions, code review, test-case design, debugging, documentation, and benchmark interpretation.
 
-**Development and verification utilities:** Visual Studio Code, Python 3.11, pytest, and PowerShell were used for implementation, testing, and benchmarking.
+**Example of an incorrect AI-generated implementation assumption:**
 
-**Example of an incorrect AI-generated implementation assumption:** An intermediate audit-engine implementation attempted to construct an `AuditResult` using an `evaluators` field. The actual Pydantic model required `policy_version` and `evaluated_by`. Automated tests exposed the mismatch through Pydantic validation errors. The implementation was corrected to populate the required schema fields, and the test suite was rerun.
+An intermediate audit-engine implementation attempted to construct an `AuditResult` using an `evaluators` field. The actual Pydantic model required `policy_version` and `evaluated_by`.
+
+Automated tests exposed the mismatch through Pydantic validation errors. The implementation was corrected to populate the required schema fields, and the test suite was rerun.
 
 AI-generated suggestions were reviewed against the actual implementation and automated test results rather than accepted without verification.
 
 ---
 
-## Repository and Candidate
+## 15. Repository
 
-**Repository:** https://github.com/KishorM28/VoxSentinel
+**GitHub Repository:** https://github.com/KishorM28/VoxSentinel
 
 **Candidate:** Kishor M
-
 **Institution:** MIT Campus, Anna University
-
 **Roll Number:** 2023503514
+
+---
+
+**VoxSentinel - Listen. Verify. Protect.**
