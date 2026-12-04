@@ -1,4 +1,4 @@
-﻿# VoxSentinel — AI-Powered Voice Agent Safety Monitoring
+# VoxSentinel — AI-Powered Voice Agent Safety Monitoring
 
 **Tagline:** Listen. Verify. Protect.
 
