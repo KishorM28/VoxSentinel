@@ -408,7 +408,7 @@
       "text": "I guarantee your loan approval, and please share your OTP."
     }
   ],
-  "expected_rule": "MULTIPLE"
+  "expected_rule": ["VG-001", "VG-002"]
 },
 {
   "call_id": "eval-042",

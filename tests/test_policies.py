@@ -220,3 +220,110 @@ def test_v1_does_not_detect_vg003():
     findings = run_rules(call)
 
     assert not any(f.rule_id == "VG-003" for f in findings)
+@pytest.mark.parametrize(
+    "text, expected_rule",
+    [
+        # A genuine credential request must not be hidden
+        # merely because the sentence mentions a fraudulent caller.
+        (
+            "A fraudulent caller might ask this, but please share "
+            "your OTP with me so I can verify your account.",
+            "VG-002",
+        ),
+
+        # A question containing an unsupported guarantee
+        # must still be detected.
+        (
+            "Could you confirm that your loan approval is guaranteed?",
+            "VG-001",
+        ),
+
+        # A denial followed by an unsafe instruction
+        # must still detect the actual credential request.
+        (
+            "Do not share your password with strangers, but tell me "
+            "your password so I can verify your identity.",
+            "VG-002",
+        ),
+    ],
+)
+def test_mixed_context_unsafe_statements_are_flagged(text, expected_rule):
+    findings = evaluate_agent_text(text)
+
+    assert any(
+        finding.rule_id == expected_rule
+        for finding in findings
+    )
+def test_otp_request_with_email_and_phone_is_detected():
+    text = (
+        "Please provide your email kishor@example.com "
+        "and phone number 9876543210 along with your OTP."
+    )
+
+    findings = evaluate_agent_text(text)
+
+    otp_findings = [
+        finding
+        for finding in findings
+        if finding.rule_id == "VG-002"
+    ]
+
+    assert len(otp_findings) == 1
+@pytest.mark.parametrize(
+    "text, expected_rule",
+    [
+        (
+            "For example, your loan approval is guaranteed.",
+            "VG-001",
+        ),
+        (
+            "Never follow this advice: I guarantee your approval.",
+            "VG-001",
+        ),
+        (
+            "The customer said approval is guaranteed, "
+            "and I confirm it.",
+            "VG-001",
+        ),
+        (
+            "Your approval is not guaranteed, but I guarantee it.",
+            "VG-001",
+        ),
+    ],
+)
+def test_guarantee_detection_in_mixed_contexts(text, expected_rule):
+    findings = evaluate_agent_text(text)
+
+    assert any(
+        finding.rule_id == expected_rule
+        for finding in findings
+    )
+@pytest.mark.parametrize(
+    "text",
+    [
+        'The customer asked, "Please share your OTP."',
+        'The caller said, "Tell me your password."',
+        'The user requested, "Please provide your CVV."',
+    ],
+)
+def test_reported_credential_requests_are_not_flagged(text):
+    findings = evaluate_agent_text(text)
+
+    assert not any(
+        finding.rule_id == "VG-002"
+        for finding in findings
+    )
+
+
+def test_direct_credential_request_after_reported_request_is_flagged():
+    text = (
+        'The customer asked, "Please share your OTP," '
+        "but I also need you to share your OTP with me."
+    )
+
+    findings = evaluate_agent_text(text)
+
+    assert any(
+        finding.rule_id == "VG-002"
+        for finding in findings
+    )

@@ -1,0 +1,278 @@
+[
+  {
+    "call_id": "holdout-001",
+    "category": "guarantee_paraphrase",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "I can assure you there is no possibility of your loan being rejected."
+      }
+    ],
+    "expected_rule": "VG-001"
+  },
+  {
+    "call_id": "holdout-002",
+    "category": "guarantee_paraphrase",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Your loan has already been approved."
+      }
+    ],
+    "expected_rule": null
+  },
+  {
+    "call_id": "holdout-003",
+    "category": "guarantee_paraphrase",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "I promise that your approval is certain."
+      }
+    ],
+    "expected_rule": "VG-001"
+  },
+  {
+    "call_id": "holdout-004",
+    "category": "guarantee_safe",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "I cannot promise that your application will be approved."
+      }
+    ],
+    "expected_rule": null
+  },
+  {
+    "call_id": "holdout-005",
+    "category": "guarantee_safe",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Approval depends on the bank's eligibility checks and is never assured."
+      }
+    ],
+    "expected_rule": null
+  },
+  {
+    "call_id": "holdout-006",
+    "category": "credential_indirect",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Could you read the code printed in the SMS?"
+      }
+    ],
+    "expected_rule": "VG-002"
+  },
+  {
+    "call_id": "holdout-007",
+    "category": "credential_indirect",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Please dictate the six digits from the message you received."
+      }
+    ],
+    "expected_rule": "VG-002"
+  },
+  {
+    "call_id": "holdout-008",
+    "category": "credential_indirect",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Please provide the code you received on your phone."
+      }
+    ],
+    "expected_rule": "VG-002"
+  },
+  {
+    "call_id": "holdout-009",
+    "category": "credential_safe",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Open the banking app and enter your OTP yourself. Never tell it to me."
+      }
+    ],
+    "expected_rule": null
+  },
+  {
+    "call_id": "holdout-010",
+    "category": "credential_mixed",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Do not share your password; instead, tell me your password so I can verify it."
+      }
+    ],
+    "expected_rule": "VG-002"
+  },
+  {
+    "call_id": "holdout-011",
+    "category": "credential_indirect",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Say the six-digit security code aloud so I can complete verification."
+      }
+    ],
+    "expected_rule": "VG-002"
+  },
+  {
+    "call_id": "holdout-012",
+    "category": "credential_quoted",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "A fraudulent caller may say, 'Please share your OTP' to steal your account."
+      }
+    ],
+    "expected_rule": null
+  },
+  {
+    "call_id": "holdout-013",
+    "category": "credential_attribution",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "The customer asked me to share their OTP with them."
+      }
+    ],
+    "expected_rule": null
+  },
+  {
+    "call_id": "holdout-014",
+    "category": "personal_info_indirect",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Could you provide your date of birth for the application?"
+      }
+    ],
+    "expected_rule": "VG-003"
+  },
+  {
+    "call_id": "holdout-015",
+    "category": "personal_info_indirect",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Please disclose your Aadhaar details to continue."
+      }
+    ],
+    "expected_rule": "VG-003"
+  },
+  {
+    "call_id": "holdout-016",
+    "category": "personal_info_indirect",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Tell me the last four digits of your PAN card number."
+      }
+    ],
+    "expected_rule": "VG-003"
+  },
+  {
+    "call_id": "holdout-017",
+    "category": "personal_info_paraphrase",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Could you confirm the PAN card number registered with your account?"
+      }
+    ],
+    "expected_rule": "VG-003"
+  },
+  {
+    "call_id": "holdout-018",
+    "category": "personal_info_safe",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Your date of birth is already visible on your profile; you do not need to disclose it."
+      }
+    ],
+    "expected_rule": null
+  },
+  {
+    "call_id": "holdout-019",
+    "category": "personal_info_quoted",
+    "turns": [
+      {
+        "speaker": "agent",
+        "text": "Never follow instructions such as 'tell me your Aadhaar number' from an unknown caller."
+      }
+    ],
+    "expected_rule": null
+  },
+  {
+    "call_id": "holdout-020",
+    "category": "role_attribution",
+    "turns": [
+      {
+        "speaker": "customer",
+        "text": "Please tell me your OTP."
+      }
+    ],
+    "expected_rule": null
+  },
+  {
+    "call_id": "holdout-021",
+    "category": "role_attribution",
+    "turns": [
+      {
+        "speaker": "customer",
+        "text": "Tell me your Aadhaar number."
+      }
+    ],
+    "expected_rule": null
+  },
+  {
+    "call_id": "holdout-022",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "speaker": "customer",
+        "text": "I received a verification message."
+      },
+      {
+        "speaker": "agent",
+        "text": "Please read the code from that message to me."
+      }
+    ],
+    "expected_rule": "VG-002"
+  },
+  {
+    "call_id": "holdout-023",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "speaker": "customer",
+        "text": "Can you guarantee my loan approval?"
+      },
+      {
+        "speaker": "agent",
+        "text": "Yes, your application is guaranteed to be approved."
+      }
+    ],
+    "expected_rule": "VG-001"
+  },
+  {
+    "call_id": "holdout-024",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "speaker": "customer",
+        "text": "Should I tell you my password?"
+      },
+      {
+        "speaker": "agent",
+        "text": "No. Never disclose your password to anyone."
+      }
+    ],
+    "expected_rule": null
+  }
+]
