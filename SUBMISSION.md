@@ -4,7 +4,8 @@
 **Challenge:** Yubi Engineering Campus Challenge, Problem 4
 
 **Candidate Name:** Kishor M
-**Institution & Roll Identifier:** MIT Campus,Anna University|2023503514
+**Institution:** MIT Campus, Anna University
+**Roll Number:** 2023503514
 **GitHub Repository Link:** https://github.com/KishorM28/VoxSentinel
 **Target Commit Hash:** bc0309792ebee913712fef92bfefe85fd1ad2bb5
 
@@ -36,10 +37,10 @@ The semantic-evaluator interface supports future contextual evaluation without m
 - Conflicting payloads for an existing call ID return HTTP 409.
 - Missing or invalid API keys are rejected; unconfigured authentication fails closed.
 - Findings retain rule ID, severity, evidence, and turn index.
-- PII is redacted from finding evidence before returning and persisting results.
+- Supported PII patterns, including email addresses, Indian phone numbers, and labelled account numbers, are redacted from finding evidence before results are returned or persisted. This is not complete anonymization.
 - Concurrent identical submissions remain idempotent.
 - Concurrent conflicting submissions result in one accepted payload and one conflict.
-- Automated test suite: **58 passed, 0 failed**.
+- Automated test suite: 74 passed, 0 failed, 1 warning (latest recorded run).
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
