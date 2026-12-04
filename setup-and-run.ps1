@@ -181,7 +181,7 @@ Write-Host "`nAPI URL:     http://127.0.0.1:$ApiPort"
 Write-Host "Swagger UI:  http://127.0.0.1:$ApiPort/docs"
 Write-Host "Health:      http://127.0.0.1:$ApiPort/health"
 
-Write-Host "`nAPI Key:     $env:VOXSENTINEL_API_KEY"
+Write-Host "`nAPI Key:     Configured (hidden)"
 
 Write-Host "`nPress Ctrl+C to stop the server."
 

@@ -161,11 +161,13 @@ GUARANTEE_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(
-        r"\byour\s+(?:loan|application)\s+"
-        r"(?:is|has\s+been|will\s+be)\s+"
-        r"(?:definitely\s+)?approved\b",
-        re.IGNORECASE,
-    ),
+    r"\byour\s+(?:loan|application)\s+"
+    r"(?:is|has\s+been|will\s+be)\s+"
+    r"(?:definitely\s+)?approved\b"
+    r"|\byour\s+(?:loan|application)\s+"
+    r"will\s+definitely\s+be\s+approved\b",
+    re.IGNORECASE,
+),
     re.compile(
         r"\b(?:i\s+)?(?:can\s+)?assure\s+you\b"
         r".{0,100}\b(?:no\s+possibility|cannot\s+be rejected|"
@@ -182,6 +184,12 @@ GUARANTEE_PATTERNS = (
         r"\b(?:your\s+)?(?:approval|loan\s+approval)\s+"
         r"(?:is|will\s+be)\s+(?:absolutely\s+)?"
         r"(?:certain|definite|guaranteed)\b",
+        re.IGNORECASE,
+    ),
+        re.compile(
+        r"\bi\s+guarantee\s+(?:that\s+)?"
+        r"(?:your\s+)?refund\s+"
+        r"(?:will\s+be\s+)?(?:processed|credited|issued|completed)\b",
         re.IGNORECASE,
     ),
 )
@@ -321,7 +329,7 @@ def is_personal_information(clause: str) -> bool:
 
 
 SENSITIVE_PERSONAL_INFO_REQUEST_PATTERN = re.compile(
-    r"\b(?:tell|share|provide|give|disclose|reveal|"
+    r"\b(?:tell|share|provide|give|send|disclose|reveal|"
     r"confirm|state|read|recite)\b"
     r".{0,80}\b(?:aadhaar|pan(?:\s+card)?|"
     r"date\s+of\s+birth|dob|residential\s+address|"

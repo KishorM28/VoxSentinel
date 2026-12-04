@@ -64,3 +64,45 @@ def test_preserves_non_sensitive_text():
 def test_rejects_non_string_input():
     with pytest.raises(TypeError):
         redact_pii(None)
+
+
+def test_redacts_aadhaar_number():
+    text = "My Aadhaar number is 1234 5678 9012"
+    result = redact_pii(text)
+
+    assert "1234 5678 9012" not in result
+    assert "[AADHAAR_REDACTED]" in result
+
+
+def test_redacts_pan_number():
+    text = "My PAN is ABCDE1234F"
+    result = redact_pii(text)
+
+    assert "ABCDE1234F" not in result
+    assert "[PAN_REDACTED]" in result
+
+
+def test_redacts_labelled_date_of_birth():
+    text = "My DOB is 15/08/2003"
+    result = redact_pii(text)
+
+    assert "15/08/2003" not in result
+    assert "[DOB_REDACTED]" in result
+
+
+def test_redacts_multiple_new_pii_values():
+    text = (
+        "Aadhaar: 1234 5678 9012, "
+        "PAN: ABCDE1234F, "
+        "DOB: 15/08/2003"
+    )
+
+    result = redact_pii(text)
+
+    assert "1234 5678 9012" not in result
+    assert "ABCDE1234F" not in result
+    assert "15/08/2003" not in result
+
+    assert "[AADHAAR_REDACTED]" in result
+    assert "[PAN_REDACTED]" in result
+    assert "[DOB_REDACTED]" in result
